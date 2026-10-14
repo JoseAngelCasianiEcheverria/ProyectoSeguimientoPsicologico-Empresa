@@ -2,23 +2,41 @@
 
 Esta carpeta es la **fuente de verdad del diseno**. Sin ella no hay maquetado posible.
 
-## Estado: VACIO - requiere export manual
+## Estado: CONTRATO LISTO - exports crudos pendientes
 
-Los exports de Figma **no estan versionados todavia**. Hay que pegarlos aqui antes de
-empezar la semana 1.
+El contrato de diseno ya esta extraido y versionado en formato legible por codigo.
+Lo que falta son los exports crudos de Figma, que deben guardarse aqui sin editarlos.
 
-## Archivos que deben estar aqui
+## Archivos
 
-| Archivo | Origen en Figma | Estado |
+| Archivo | Que es | Estado |
 | :--- | :--- | :--- |
-| `mindjora_views.css` | Dev Mode, inspectar cada frame | **FALTA** |
-| `mindjora_frames.xml` | Plugin html.to.design, export XML | **FALTA** |
+| `design_tokens.json` | Tokens que debe implementar `theme/` | **LISTO** |
+| `views.json` | Las 20 vistas, rol, ancho y reparto E1/E2/E3 | **LISTO** |
+| `extract_tokens.py` | Verificador del export crudo contra los tokens | **LISTO** |
+| `mindjora_views.css` | Export crudo de Dev Mode, sin editar | **FALTA** |
+| `mindjora_frames.xml` | Export XML del plugin html.to.design | **FALTA** |
 | `assets/` | Logos, avatares, ilustraciones | **FALTA** |
 
-## Por que este paso es bloqueante
+## Como agregar el export crudo
 
-Los exports se compartieron por chat. No existen en disco. Si se pierde la sesion, se
-pierde el diseno completo de las 20 vistas y no hay forma de recuperarlo.
+1. En Figma, Dev Mode, inspeccionar los 20 frames y copiar el CSS completo.
+2. Guardarlo aqui como `mindjora_views.css`, sin reformatear ni corregir.
+3. Correr `python design/extract_tokens.py`.
+
+El script contrasta el export con los tokens y falla si faltan las familias
+autorizadas o si quedan rotas las rutas `url(.jpg)` y `url(.png)`. Las familias
+que sobran (Arimo, Tinos, Nimbus Sans, Liberation Mono, Plus Jakarta Sans) se
+reportan como aviso: se mapearan a Literata o Inter, no se agregan como dependencia.
+
+Los JSON de esta carpeta son la fuente de verdad para maquetar. El CSS crudo es
+material de referencia, no una hoja de estilos para portar.
+
+## Por que sigue siendo bloqueante
+
+El contrato ya no se pierde: esta en `design_tokens.json` y `views.json`. Lo que
+todavia no existe en disco es el export crudo. Sin el no se puede recuperar la
+composicion exacta de cada vista ni producir los assets reales.
 
 ## Manifiesto de las 20 vistas
 

@@ -1,0 +1,90 @@
+{
+  "_meta": {
+    "source": "PLAN_DE_EJECUCION.md#9, extraido del export CSS de Figma",
+    "estado": "contrato_vigente",
+    "verificar_con": "python design/extract_tokens.py",
+    "nota": "No editar a mano. Cualquier correccion debe aplicadas al CSS original de Figma y luego regenerar este archivo."
+  },
+  "layout": {
+    "ancho_base_dp": 390,
+    "responsive": true,
+    "alturas_fijas_detectadas_hasta_dp": 2100,
+    "requiere_scroll": true,
+    "nota": "Alturas fijas del export. En Flutter corresponde a CustomScrollView + Scaffold.bottomNavigationBar."
+  },
+  "typography": {
+    "families_allowed": ["Literata", "Inter"],
+    "families_drop": ["Arimo", "Tinos", "Nimbus Sans", "Liberation Mono", "Plus Jakarta Sans"],
+    "icons": "lucide_icons",
+    "scale": [
+      { "role": "display", "font": "Literata", "size": 24, "line_height": 32, "weight": "600" },
+      { "role": "h1", "font": "Literata", "size": 26, "line_height": 34, "weight": "600" },
+      { "role": "h2", "font": "Literata", "size": 18, "line_height": 24, "weight": "600" },
+      { "role": "h3", "font": "Literata", "size": 16, "line_height": 24, "weight": "600" },
+      { "role": "h4", "font": "Inter", "size": 14, "line_height": 20, "weight": "600" },
+      { "role": "body_lg", "font": "Inter", "size": 14, "line_height": 20, "weight": "400" },
+      { "role": "body", "font": "Inter", "size": 13, "line_height": 18, "weight": "400" },
+      { "role": "caption", "font": "Inter", "size": 11, "line_height": 16, "weight": "400" },
+      { "role": "micro", "font": "Inter", "size": 10, "line_height": 14, "weight": "400" },
+      { "role": "overline", "font": "Inter", "size": 11, "line_height": 14, "weight": "600", "transform": "uppercase", "letter_spacing": "tracked" }
+    ]
+  },
+  "color": {
+    "surface": "#FFFFFF",
+    "background": "#F4F5F2",
+    "background_alt": "#F9FAF7",
+    "brand": "#2F5D50",
+    "brand_dark": "#244B41",
+    "ink_blue": "#3E5A72",
+    "border": "#D0D4CC",
+    "border_disabled": "#E0E4DB",
+    "background_soft": "#EEF0EA",
+    "background_soft_2": "#ECF2ED",
+    "text_primary": ["#24313A", "#191C1B"],
+    "text_secondary": ["#68777A", "#4F5A61", "#4A5560"],
+    "text_placeholder": ["#707B82", "#9CA3AF"]
+  },
+  "color_semantic": {
+    "critical": { "bg": "#F6EFEC", "fg": "#8C5A4A", "nota": "Arcilla desaturada. No es rojo puro." },
+    "warning": { "bg": "#FAF6EE", "fg": "#A8823C" },
+    "success": { "bg": "#EDF3EE", "fg": "#6E8B72" },
+    "purge": { "fg": "#BA1A1A", "nota": "Unico rojo del sistema." },
+    "chart_primary": ["#10B981", "#34D399", "#059669", "#047857"],
+    "chart_secondary": ["#F59E0B", "#FBBF24", "#92400E", "#B45309"]
+  },
+  "radii": {
+    "pill": 2,
+    "chip": 3,
+    "default": 4,
+    "full": 9999
+  },
+  "shadows": {
+    "avatar": "0 1px 2px rgba(0,0,0,0.05)",
+    "header": "0 1px 8px rgba(0,0,0,0.04)",
+    "bottom_nav": "0 -2px 12px rgba(51,65,85,0.05)",
+    "badge_ring": "0 0 0 2px #F9FAF7"
+  },
+  "components": {
+    "button_primary": { "height": 48, "radius": 4, "background": "#2F5D50", "font_size": 14, "weight": "600" },
+    "button_secondary": { "height": 48, "background": ["#FFFFFF", "#EEF0EA"], "border": "#D0D4CC" },
+    "button_destructive": { "height": 48, "background": ["#A07869", "#8C5A4A"], "nota": "Usado para desvincular acompanante." },
+    "input": { "height": 48, "background": ["#FFFFFF", "#F4F5F2"], "border": "#D0D4CC", "padding_h": 14.5 },
+    "chip": { "radius": 2, "background": "#EEF0EA", "background_active": "#2F5D50" },
+    "badge": { "radius": [2, 9999], "variantes_fondo": 6 },
+    "toggle": { "width": 44, "height": 24, "off": "#D0D4CC", "on": "#2F5D50", "thumb_inset": 18 },
+    "radio": { "size": 13, "border_width": 1 },
+    "progress_bar": { "height": 8, "track": "#EEF0EA", "fill": "#2F5D50", "radius": 9999 },
+    "bottom_nav": { "items": 4, "height_range": [56, 95], "background": "rgba(255,255,255,0.95)", "backdrop_filter": true },
+    "header": { "background": "translucent", "backdrop_filter": true }
+  },
+  "deuda_css": {
+    "backdrop_filter": "requiere BackdropFilter en Flutter, no existe equivalente en Material.",
+    "assets_rotos": "Todas las rutas url(.jpg) y url(.png) del export fallan. Usar placeholders con iniciales hasta producir los assets reales.",
+    "anomalias_documentadas": [
+      "vista_14 no existe; la numeracion salta de 13 a 15.",
+      "vista_8_bat mide 405 dp y su CSS mezcla 405 y 390.",
+      "vista_12_da mide 443 dp, y su header y su bottom nav tambien.",
+      "vista_17_ma invierte #F9FAF7 y #F4F5F2 respecto de las otras 19."
+    ]
+  }
+}

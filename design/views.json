@@ -1,0 +1,37 @@
+{
+  "_meta": {
+    "source": "design/README.md, manifiesto verificado contra el XML y los nombres reales del CSS",
+    "total_vistas": 20,
+    "ancho_base_dp": 390,
+    "nota": "Los anchos fuera de 390 son anomalias del export y deben normalizarse. No existe vista_14."
+  },
+  "vistas": [
+    { "id": "1a_lo", "nombre": "Login Paciente", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "1b_lo", "nombre": "Login Psicologo", "rol": "Psicologo", "ancho": 390, "normalizar": false },
+    { "id": "1c_lo", "nombre": "Login Empresa", "rol": "Empresa", "ancho": 390, "normalizar": false },
+    { "id": "2_reg", "nombre": "Registro de Paciente con acompanante opcional", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "3_reg", "nombre": "Registro de Psicologo", "rol": "Psicologo", "ancho": 390, "normalizar": false },
+    { "id": "4_alt", "nombre": "Alta de Empresa", "rol": "Empresa", "ancho": 390, "normalizar": false },
+    { "id": "5_das", "nombre": "Dashboard Principal del Paciente", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "6_cat", "nombre": "Catalogo de Psicologos y Reserva", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "7_pas", "nombre": "Pasarela de Pago y Confirmacion", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "8_bat", "nombre": "Bateria de Tests Pre-consulta", "rol": "Paciente", "ancho": 405, "normalizar": true },
+    { "id": "9_sal", "nombre": "Sala de Videollamada y Detalle", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "10_se", "nombre": "Seguimiento Diario de Animo y Tareas", "rol": "Paciente", "ancho": 390, "normalizar": false },
+    { "id": "12_da", "nombre": "Dashboard y Agenda del Especialista", "rol": "Psicologo", "ancho": 443, "normalizar": true },
+    { "id": "13_co", "nombre": "Configuracion de Disponibilidad y Tarifas", "rol": "Psicologo", "ancho": 390, "normalizar": false },
+    { "id": "15_ta", "nombre": "Tablero de Evolucion y Alertas Tempranas", "rol": "Psicologo", "ancho": 390, "normalizar": false },
+    { "id": "16_pa", "nombre": "Panel de Empresa y Licencias", "rol": "Empresa", "ancho": 390, "normalizar": false },
+    { "id": "17_ma", "nombre": "Matriz de Permisos y Gobernanza", "rol": "Administrador", "ancho": 390, "normalizar": false },
+    { "id": "18_ce", "nombre": "Centro de Notificaciones y Alertas Push", "rol": "Psicologo", "ancho": 390, "normalizar": false },
+    { "id": "19_po", "nombre": "Portal Restringido del Acompanante", "rol": "Acompanante", "ancho": 390, "normalizar": false },
+    { "id": "11", "nombre": "Ficha Clinica del Paciente", "rol": "Psicologo", "ancho": 390, "normalizar": false }
+  ],
+  "reparto": {
+    "E1": ["1a_lo", "1b_lo", "1c_lo", "2_reg", "3_reg", "4_alt", "5_das", "7_pas", "8_bat"],
+    "E2": ["6_cat", "9_sal", "10_se", "12_da", "13_co", "15_ta", "17_ma"],
+    "E3": ["16_pa", "18_ce", "19_po", "11"]
+  },
+  "orden_de_sacrificio": ["9_sal", "19_po", "13_co"],
+  "nunca_sacrificar": ["17_ma", "15_ta", "11"]
+}
