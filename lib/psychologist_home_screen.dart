@@ -130,15 +130,22 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   _buildSummaryCards(),
                   const SizedBox(height: 22),
                   _SectionHeading(
-                    title: 'PRÓXIMA CONSULTA INMEDIATA',
+                    // El titulo y la etiqueta salian fijos y mentian: decian
+                    // 'INMEDIATA' y 'En 30 min' con la agenda vacia. Ahora
+                    // dependen de si hay una cita pendiente de verdad.
+                    title: _cargando
+                        ? 'PRÓXIMA CONSULTA'
+                        : (_proximaCita != null
+                            ? 'PRÓXIMA CONSULTA INMEDIATA'
+                            : 'SIN CONSULTAS PROGRAMADAS'),
                     icon: Icons.square_rounded,
-                    trailing: _Tag(
-                      label: _selectedDayOffset == 0
-                          ? 'En 30 min'
-                          : 'Agenda del día',
-                      foreground: _blue,
-                      background: const Color(0xFFE7ECEF),
-                    ),
+                    trailing: _proximaCita == null
+                        ? null
+                        : _Tag(
+                            label: _etiquetaCuentaAtras(_proximaCita!),
+                            foreground: _blue,
+                            background: const Color(0xFFE7ECEF),
+                          ),
                   ),
                   const SizedBox(height: 10),
                   _buildNextAppointment(),
@@ -147,10 +154,10 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                     title: _selectedDayOffset == 0
                         ? 'Agenda de Hoy'
                         : 'Agenda del ${_weekdayNames[(_today.weekday - 1 + _selectedDayOffset) % 7].toLowerCase()}',
+                    // El '3 pacientes restantes' estaba fijo en el codigo.
+                    // Sale de los datos.
                     trailing: Text(
-                      _selectedDayOffset == 0
-                          ? '3 pacientes restantes'
-                          : '1 paciente',
+                      _cargando ? '' : _textoPacientesAgenda,
                       style: const TextStyle(color: _muted, fontSize: 13),
                     ),
                     serif: true,
@@ -158,13 +165,19 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   const SizedBox(height: 10),
                   _buildAgenda(),
                   const SizedBox(height: 22),
-                  const _SectionHeading(
+                  _SectionHeading(
                     title: 'Alertas Clínicas Recientes',
-                    trailing: _Tag(
-                      label: '1 Activa',
-                      foreground: _rust,
-                      background: _rustSoft,
-                    ),
+                    // Decia '1 Activa' siempre, y contradecía el ALERTAS 0 de
+                    // arriba cuando no habia ninguna.
+                    trailing: _cargando || _alertasAbiertas == 0
+                        ? null
+                        : _Tag(
+                            label: _alertasAbiertas == 1
+                                ? '1 Activa'
+                                : '$_alertasAbiertas Activas',
+                            foreground: _rust,
+                            background: _rustSoft,
+                          ),
                     serif: true,
                   ),
                   const SizedBox(height: 10),
@@ -533,6 +546,42 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         EstadoCita.confirmada => Icons.radio_button_checked_rounded,
         EstadoCita.pendiente => Icons.hourglass_bottom_rounded,
       };
+
+  /// Pacientes distintos que aparecen en la agenda del dia.
+  ///
+  /// Cuenta personas, no citas: un paciente con tres citas es uno. Y el
+  /// singular se resuelve aqui para que no queden '1 paciente' y
+  /// '3 paciente' pululando por ahi.
+  int get _pacientesEnAgenda =>
+      _citas.map((c) => c.idPaciente).toSet().length;
+
+  String get _textoPacientesAgenda {
+    final n = _pacientesEnAgenda;
+    if (n == 0) return 'Sin pacientes';
+    return n == 1 ? '1 paciente' : '$n pacientes';
+  }
+
+  int get _alertasAbiertas => _alertas.where((a) => a.abierta).length;
+
+  /// Cuanto falta para una cita, en palabras.
+  ///
+  /// Antes decia 'En 30 min' fijo, con o sin cita. Si la cita ya paso, no se
+  /// muestra el conde atras, porque un '-15 min' en la pantalla de una
+  /// consulta pendiente confunde.
+  String _etiquetaCuentaAtras(Cita cita) {
+    final minutos = cita.fechaHora.difference(DateTime.now()).inMinutes;
+    if (minutos <= 0) {
+      final ya = cita.fechaHora;
+      return 'Hoy ${_hora(ya)}';
+    }
+    if (minutos < 60) return 'En $minutos min';
+
+    final horas = (minutos / 60).floor();
+    if (horas < 24) return 'En $horas h';
+
+    final dias = (minutos / 1440).floor();
+    return dias == 1 ? 'Mañana' : 'En $dias días';
+  }
 
   /// `HH:MM` en hora local. La base entrega UTC; sin convertir, una cita de
   /// las 15:00 UTC se veria a las 15:00 aunque sean las 10:00 del usuario.

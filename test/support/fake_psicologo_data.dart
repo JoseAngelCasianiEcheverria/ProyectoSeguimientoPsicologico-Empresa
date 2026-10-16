@@ -70,15 +70,19 @@ class FakePsicologoData implements PsicologoDataSource {
     return List<Alerta>.of(alertasDe);
   }
 
-  /// Mismo reparto que la base sembrada: cuatro citas, de las cuales la
-  /// inmediata es una teleconsulta de Jaider.
+  /// Mismo reparto que la base sembrada: cuatro citas y la inmediata es una
+  /// teleconsulta de Jaider.
+  ///
+  /// Las horas se calculan todas relativas a `ahora`, en orden. Antes la cita
+  /// presencial estaba a las 19:00 en punto y la teleconsulta 30 minutos en
+  /// el futuro, asi que dependia de la hora del reloj: si eran las 18:50, la
+  /// presencial ganaba y la pantalla no mostraba la sala virtual. Los tests
+  /// fallaban por el reloj, no por el codigo.
   static List<Cita> _citasPorDefecto() {
     final ahora = DateTime.now();
-    DateTime aLas(int h, {int dia = 0}) =>
-        DateTime(ahora.year, ahora.month, ahora.day + dia, h);
 
     return <Cita>[
-      // Inmediata: por eso esta primero y es teleconsulta.
+      // Inmediata: 30 min, teleconsulta. Tiene que ser la mas proxima.
       Cita(
         id: 1,
         idPaciente: 21,
@@ -93,7 +97,7 @@ class FakePsicologoData implements PsicologoDataSource {
         id: 2,
         idPaciente: 22,
         idPsicologo: idPsicologoDemo,
-        fechaHora: aLas(19),
+        fechaHora: ahora.add(const Duration(hours: 2)),
         estado: EstadoCita.confirmada,
         modalidad: TipoModalidad.presencial,
         motivoConsulta: 'Seguimiento Ansiedad Social',
@@ -103,7 +107,7 @@ class FakePsicologoData implements PsicologoDataSource {
         id: 3,
         idPaciente: 20,
         idPsicologo: idPsicologoDemo,
-        fechaHora: aLas(9, dia: 1),
+        fechaHora: ahora.add(const Duration(days: 1)),
         estado: EstadoCita.pendiente,
         modalidad: TipoModalidad.teleconsulta,
         motivoConsulta: 'Terapia Individual TCC',

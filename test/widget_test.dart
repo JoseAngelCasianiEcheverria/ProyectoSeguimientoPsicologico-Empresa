@@ -206,7 +206,10 @@ void main() {
     await tester.tap(find.byKey(Key('day-${tomorrow.day}')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Agenda del '), findsNWidgets(2));
+    // Antes eran dos coincidencias: el titulo y una etiqueta fija que decia
+    // 'Agenda del dia'. Esa etiqueta era texto inventado y ya no existe, asi
+    // que queda solo el titulo, que si viene del dia seleccionado.
+    expect(find.textContaining('Agenda del '), findsOneWidget);
     expect(find.text('Agenda de Hoy'), findsNothing);
     expect(tester.takeException(), isNull);
   });

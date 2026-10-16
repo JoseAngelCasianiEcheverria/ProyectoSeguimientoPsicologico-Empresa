@@ -141,6 +141,70 @@ void main() {
     expect(find.text('2'), findsOneWidget);
   });
 
+  testWidgets('sin citas, el encabezado no promete una consulta', (tester) async {
+    // Este es el caso que se vio en la app: la agenda vacia pero el titulo
+    // decia 'PRÓXIMA CONSULTA INMEDIATA' y una etiqueta 'En 30 min'. Ambos
+    // textos estaban fijos en el codigo.
+    await abrir(tester, FakePsicologoData(citas: <Cita>[]));
+
+    expect(find.text('SIN CONSULTAS PROGRAMADAS'), findsOneWidget);
+    expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsNothing);
+    expect(find.textContaining('En '), findsNothing);
+  });
+
+  testWidgets('sin citas, el contador de pacientes no inventa', (tester) async {
+    await abrir(tester, FakePsicologoData(citas: <Cita>[]));
+
+    expect(find.text('Sin pacientes'), findsOneWidget);
+    expect(find.textContaining('restantes'), findsNothing);
+  });
+
+  testWidgets('sin alertas, la etiqueta no dice 1 Activa', (tester) async {
+    // La etiqueta decia '1 Activa' siempre, y contradecía el ALERTAS 0.
+    await abrir(tester, FakePsicologoData(alertas_: <Alerta>[]));
+
+    expect(find.text('1 Activa'), findsNothing);
+    expect(find.textContaining('Activa'), findsNothing);
+  });
+
+  testWidgets('el contador de pacientes cuenta personas, no citas',
+      (tester) async {
+    // Con Karen en dos citas distintas, es una persona.
+    fake.citas = <Cita>[
+      ...fake.citas,
+      Cita(
+        id: 99,
+        idPaciente: 20,
+        idPsicologo: 19,
+        fechaHora: DateTime.now().add(const Duration(hours: 6)),
+        estado: EstadoCita.confirmada,
+        modalidad: TipoModalidad.presencial,
+        motivoConsulta: 'Segunda del dia',
+        nombrePaciente: 'Karen Lucia Zapata Castaño',
+      ),
+    ];
+    await abrir(tester, fake);
+
+    // 3 pacientes distintos entre 4 citas.
+    expect(find.text('3 pacientes'), findsOneWidget);
+  });
+
+  testWidgets('la cuenta atras se calcula, no se inventa', (tester) async {
+    await abrir(tester, fake);
+
+    // La cuenta atras se calcula a partir de la cita. No se puede afirmar
+    // 'En 30 min' exacto porque entre construir el doble y pintar pasan
+    // milisegundos y ya dice 29. Lo que importa es que diga minutos
+    // calculados, no una etiqueta fija.
+    final etiquetas = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .where((s) => s.startsWith('En ') && s.endsWith(' min'))
+        .toList();
+    expect(etiquetas, isNotEmpty);
+    expect(etiquetas.first, matches(RegExp(r'^En [0-9]+ min$')));
+  });
+
   testWidgets('no deja desbordar la pantalla angosta', (tester) async {
     // Un Row con la hora y la modalidad desbordaba 23 px a 390 de ancho.
     // Este test es la red de seguridad de ese error.

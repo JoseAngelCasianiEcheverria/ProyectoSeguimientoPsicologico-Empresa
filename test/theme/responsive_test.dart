@@ -17,7 +17,10 @@ import 'package:mindjora_clinica/main.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/theme/app_theme.dart';
+
+import '../support/fake_psicologo_data.dart';
 
 const anchos = <String, List<double>>{
   'movil 390x844': <double>[390, 844],
@@ -62,6 +65,12 @@ void _sinAnchosInfinitos(WidgetTester tester) {
 }
 
 void main() {
+  // Igual que en widget_test.dart: la pantalla pide datos al montarse y sin
+  // esto estos tests pegarian a Supabase de verdad, con lo que fallarian por
+  // red y no por el desbordamiento que quieren verificar.
+  setUp(() => PsicologoData.override = FakePsicologoData());
+  tearDown(() => PsicologoData.override = null);
+
   for (final entrada in anchos.entries) {
     final tam = entrada.value;
 
