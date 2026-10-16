@@ -312,11 +312,11 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        const Row(
           children: [
-            const Icon(Icons.analytics_outlined, color: _green, size: 19),
-            const SizedBox(width: 8),
-            const Expanded(
+            Icon(Icons.analytics_outlined, color: _green, size: 19),
+            SizedBox(width: 8),
+            Expanded(
               child: Text(
                 'Tendencias Globales de Pacientes',
                 style: TextStyle(
@@ -330,7 +330,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
             Text(
               'N = 48\nactivos',
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: TextStyle(
                 color: _muted,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -343,9 +343,9 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              const Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Distribución Clínica del Panel',
                       style: TextStyle(
@@ -431,9 +431,9 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        const Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -453,7 +453,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             _MetricBadge(
               text: 'Promedio\n74%',
               foreground: _green,
@@ -595,14 +595,14 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
   }
 
   Widget _buildFollowUp() {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _PageHeading(
+        _PageHeading(
           title: 'Seguimiento de pacientes',
           subtitle: 'Tareas terapéuticas, adherencia y próxima acción clínica.',
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         _SurfaceCard(
           child: Column(
             children: [
@@ -613,7 +613,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                 badge: '32% adherencia',
                 color: _amber,
               ),
-              const Divider(height: 20, color: _line),
+              Divider(height: 20, color: _line),
               _FollowUpRow(
                 initials: 'JM',
                 patient: 'Jaider Mercado',
@@ -621,7 +621,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                 badge: 'Prioridad inmediata',
                 color: _red,
               ),
-              const Divider(height: 20, color: _line),
+              Divider(height: 20, color: _line),
               _FollowUpRow(
                 initials: 'KL',
                 patient: 'Karen Lucia Zapata',

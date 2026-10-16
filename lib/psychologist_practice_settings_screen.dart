@@ -138,7 +138,7 @@ class _PsychologistPracticeSettingsScreenState
                   letterSpacing: .35,
                 ),
               ),
-              _SettingsBadge(
+              const _SettingsBadge(
                 label: 'Sincronizado',
                 icon: Icons.sync_rounded,
                 color: _settingsGreen,
@@ -515,9 +515,9 @@ class _PsychologistPracticeSettingsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Buffer entre sesiones',
                   style: TextStyle(
@@ -527,7 +527,7 @@ class _PsychologistPracticeSettingsScreenState
                   ),
                 ),
               ),
-              const Text(
+              Text(
                 'Notas y respiro',
                 style: TextStyle(color: _settingsMuted, fontSize: 10),
               ),

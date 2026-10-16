@@ -702,9 +702,9 @@ class _PrivacyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
+    return const CustomPaint(
       painter: _DashedBorderPainter(color: _line),
-      child: const Padding(
+      child: Padding(
         padding: EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

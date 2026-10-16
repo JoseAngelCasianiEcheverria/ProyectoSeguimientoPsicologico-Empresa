@@ -111,9 +111,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   const SizedBox(height: 10),
                   _buildAgenda(),
                   const SizedBox(height: 22),
-                  _SectionHeading(
+                  const _SectionHeading(
                     title: 'Alertas Clínicas Recientes',
-                    trailing: const _Tag(
+                    trailing: _Tag(
                       label: '1 Activa',
                       foreground: _rust,
                       background: _rustSoft,
@@ -234,9 +234,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   }
 
   Widget _buildSummaryCards() {
-    return Row(
+    return const Row(
       children: [
-        const Expanded(
+        Expanded(
           child: _SummaryCard(
             icon: Icons.calendar_month_outlined,
             label: 'CITAS',
@@ -245,8 +245,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             color: _green,
           ),
         ),
-        const SizedBox(width: 8),
-        const Expanded(
+        SizedBox(width: 8),
+        Expanded(
           child: _SummaryCard(
             icon: Icons.warning_amber_rounded,
             label: 'ALERTAS',
@@ -255,8 +255,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             color: _rust,
           ),
         ),
-        const SizedBox(width: 8),
-        const Expanded(
+        SizedBox(width: 8),
+        Expanded(
           child: _SummaryCard(
             icon: Icons.task_alt_rounded,
             label: 'TESTS',
@@ -275,15 +275,15 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              const _Avatar(
+              _Avatar(
                 initials: 'KL',
                 background: Color(0xFFE9ECE7),
                 size: 56,
               ),
-              const SizedBox(width: 14),
-              const Expanded(
+              SizedBox(width: 14),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -425,7 +425,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   Widget _buildAgenda() {
     return Column(
       children: [
-        _AgendaTile(
+        const _AgendaTile(
           time: '16:00',
           initials: 'OF',
           patient: 'Oscar Flerez',
@@ -436,8 +436,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           statusText: 'Test completado a tiempo • Notas clínicas guardadas',
         ),
         const SizedBox(height: 8),
-        _AgendaTile(
-          key: const Key('nextAgendaAppointment'),
+        const _AgendaTile(
+          key: Key('nextAgendaAppointment'),
           time: '18:30',
           initials: 'KL',
           patient: 'Karen Lucia Zapata',
