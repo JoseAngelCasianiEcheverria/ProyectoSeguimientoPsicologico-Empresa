@@ -3,12 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
-
-const _ink = Color(0xFF24313A);
-const _muted = Color(0xFF5D6A72);
-const _blue = Color(0xFF405E78);
-const _page = Color(0xFFF4F5F2);
-const _line = Color(0xFFD3D8D1);
+import 'package:mindjora_clinica/theme/app_theme.dart';
+import 'package:mindjora_clinica/theme/tokens.dart';
 
 void main() {
   runApp(const MindjoraApp());
@@ -22,55 +18,7 @@ class MindjoraApp extends StatelessWidget {
     return MaterialApp(
       title: 'Mindjora | Portal clínico',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: _page,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _blue,
-          primary: _blue,
-          surface: Colors.white,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 16,
-          ),
-          prefixIconColor: _muted,
-          hintStyle: const TextStyle(color: Color(0xFF98A0A5), fontSize: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _line),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _line, width: 1.3),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _blue, width: 1.5),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF9B5D50)),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF9B5D50), width: 1.5),
-          ),
-        ),
-        textTheme: const TextTheme(
-          headlineMedium: TextStyle(
-            color: _ink,
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            fontFamily: 'serif',
-          ),
-          bodyMedium: TextStyle(color: _muted, height: 1.5),
-        ),
-      ),
+      theme: AppTheme.light,
       home: const LoginScreen(),
     );
   }
@@ -104,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: _ink,
+          backgroundColor: AppColors.textPrimary,
         ),
       );
   }
@@ -176,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _line, width: 1.5),
+        border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Form(
         key: _formKey,
@@ -215,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    foregroundColor: _muted,
+                    foregroundColor: AppColors.textSecondary,
                     textStyle: const TextStyle(
                       fontSize: 13,
                       decoration: TextDecoration.underline,
@@ -262,11 +210,11 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 color: const Color(0xFFF3F4F1),
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: _line, width: 1.3),
+                border: Border.all(color: AppColors.border, width: 1.3),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: _blue, size: 24),
+                  const Icon(Icons.shield_outlined, color: AppColors.inkBlue, size: 24),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
@@ -275,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Text(
                           'Verificación en dos pasos (2FA)',
                           style: TextStyle(
-                            color: _ink,
+                            color: AppColors.textPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
@@ -283,7 +231,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(height: 4),
                         Text(
                           'Solicitar código por dispositivo autorizado',
-                          style: TextStyle(color: _muted, fontSize: 13),
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                         ),
                       ],
                     ),
@@ -292,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Switch.adaptive(
                     key: const Key('mfaSwitch'),
                     value: _mfaEnabled,
-                    activeTrackColor: _blue,
+                    activeTrackColor: AppColors.inkBlue,
                     onChanged: (enabled) {
                       setState(() => _mfaEnabled = enabled);
                     },
@@ -311,7 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _blue,
+                  backgroundColor: AppColors.inkBlue,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
@@ -334,14 +282,14 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _line, width: 1.5),
+        border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Column(
         children: [
           const Text(
             '¿Aún no dispones de cuenta clínica?',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, fontSize: 15),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
           ),
           const SizedBox(height: 4),
           TextButton.icon(
@@ -351,7 +299,7 @@ class _LoginScreenState extends State<LoginScreen> {
             label: const Text('Solicitar alta de colegiado'),
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
-              foregroundColor: _muted,
+              foregroundColor: AppColors.textSecondary,
               textStyle: const TextStyle(
                 fontSize: 16,
                 decoration: TextDecoration.underline,
@@ -374,18 +322,18 @@ class _LoginPageHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(bottom: 14),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _line, width: 1.5)),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1.5)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.square_rounded, color: _blue, size: 17),
+          const Icon(Icons.square_rounded, color: AppColors.inkBlue, size: 17),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Acceso Especialista',
               style: TextStyle(
-                color: _muted,
-                fontFamily: 'serif',
+                color: AppColors.textSecondary,
+                fontFamily: AppTypography.displayFamily,
                 fontSize: isNarrow ? 15 : 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -393,7 +341,7 @@ class _LoginPageHeader extends StatelessWidget {
           ),
           Text(
             'Portal Clínico v1.4',
-            style: TextStyle(color: _muted, fontSize: isNarrow ? 12 : 15),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: isNarrow ? 12 : 15),
           ),
         ],
       ),
@@ -417,7 +365,7 @@ class _LoginHero extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: _line, width: 1.5),
+            border: Border.all(color: AppColors.border, width: 1.5),
           ),
           child: Icon(
             Icons.brush_outlined,
@@ -431,7 +379,7 @@ class _LoginHero extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: const Color(0xFF35665A),
-            fontFamily: 'serif',
+            fontFamily: AppTypography.displayFamily,
             fontWeight: FontWeight.w700,
             fontSize: isNarrow ? 33 : 46,
             letterSpacing: -0.5,
@@ -444,7 +392,7 @@ class _LoginHero extends StatelessWidget {
             'Portal de gestión para profesionales de la salud mental y terapeutas',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: _muted,
+              color: AppColors.textSecondary,
               fontSize: isNarrow ? 15 : 19,
               height: 1.45,
             ),
@@ -461,23 +409,23 @@ class _PrivacyNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const CustomPaint(
-      painter: _DashedBorderPainter(color: _line),
+      painter: _DashedBorderPainter(color: AppColors.border),
       child: Padding(
         padding: EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.policy_outlined, color: _muted, size: 20),
+            Icon(Icons.policy_outlined, color: AppColors.textSecondary, size: 20),
             SizedBox(width: 12),
             Expanded(
               child: Text.rich(
                 TextSpan(
-                  style: TextStyle(color: _muted, fontSize: 13, height: 1.5),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.5),
                   children: [
                     TextSpan(
                       text: 'Aviso de Tratamiento: ',
                       style: TextStyle(
-                        color: _ink,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -540,7 +488,7 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        color: _ink,
+        color: AppColors.textPrimary,
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),
