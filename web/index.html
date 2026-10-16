@@ -43,5 +43,17 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <!--
+    supabase_flutter en web delega en la libreria JavaScript de Supabase y la
+    busca en `window.supabase`. Sin este script tag el cliente web falla al
+    inicializar en tiempo de ejecucion, aunque el proyecto compile bien y los
+    tests en VM pasen, porque los tests no usan el cliente real.
+
+    El CDN con SRI se debe agregar en el despliegue que production-grade. Se
+    deja sin SRI a proposito porque fijarlo aqui lo dejaria desactualizado de
+    forma silenciosa en cada upgrade del SDK. Verificar antes de publicar.
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </body>
 </html>

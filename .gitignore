@@ -53,6 +53,10 @@ venv/
 env/
 
 # Credenciales / entorno local
-*.env
-.env.local
-.env.*.local
+#
+# OJO: `*.env` NO cubre un archivo llamado `.env`. El `*` de un patron de
+# .gitignore no atraviesa el punto inicial, asi que `*.env` solo casaba con
+# cosas como `produccion.env`. Verificado con `git check-ignore`.
+.env
+.env.*
+!.env.example
