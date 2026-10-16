@@ -100,7 +100,10 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppComponentMetrics.buttonHeight),
+          // Size(0, 48) y NO Size.fromHeight(48): este ultimo es
+          // Size(double.infinity, 48) y fuerza ancho infinito cuando el
+          // contexto no acota el ancho. En escritorio eso rompe el layout.
+          minimumSize: const Size(0, AppComponentMetrics.buttonHeight),
           backgroundColor: AppColors.brand,
           foregroundColor: AppColors.surface,
           disabledBackgroundColor: AppColors.borderDisabled,
@@ -113,7 +116,8 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(AppComponentMetrics.buttonHeight),
+          // Ver la nota de arriba: Size.fromHeight fuerza ancho infinito.
+          minimumSize: const Size(0, AppComponentMetrics.buttonHeight),
           backgroundColor: AppColors.surface,
           foregroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.border),
