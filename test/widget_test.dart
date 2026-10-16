@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mindjora_clinica/main.dart';
+import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
+import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
 
 void main() {
@@ -59,8 +61,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
-    expect(find.text('Agenda de Consulta'), findsOneWidget);
-    expect(find.byKey(const Key('demoDataNotice')), findsOneWidget);
+    expect(find.text('Dra. Yani Casiani'), findsOneWidget);
+    expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
+    expect(find.text('Karen Lucia Zapata Castaño'), findsOneWidget);
+    expect(find.text('Agenda de Hoy'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Perfil de la doctora'));
     await tester.pumpAndSettle();
@@ -149,45 +153,120 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('psychologist home shows appointments and switches sections', (
+  testWidgets('psychologist home matches the clinical dashboard', (
     tester,
   ) async {
     await _setViewport(tester, width: 390, height: 844);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
 
     expect(find.text('Dra. Yani Casiani'), findsOneWidget);
-    expect(find.text('Próxima consulta'), findsOneWidget);
-    expect(find.text('Laura Méndez'), findsNWidgets(2));
+    expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
+    expect(find.text('Karen Lucia Zapata Castaño'), findsOneWidget);
     expect(find.text('Ingresar a Sala Virtual'), findsOneWidget);
-    expect(find.text('Alertas clínicas recientes'), findsOneWidget);
+    expect(find.text('Agenda de Hoy'), findsOneWidget);
+    expect(find.text('Alertas Clínicas Recientes'), findsOneWidget);
+    expect(find.text('Jaider Mercado'), findsOneWidget);
+    expect(find.text('Aviso de Confidencialidad Sanitaria'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('Pacientes'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tu directorio clínico'), findsOneWidget);
-    expect(
-      find.text(
-        'La información de pacientes aparecerá cuando conectes tu cuenta profesional.',
-      ),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Agenda'));
-    await tester.pumpAndSettle();
-    expect(find.text('Agenda de hoy'), findsOneWidget);
   });
 
   testWidgets('selecting another day updates the agenda cards', (tester) async {
     await _setViewport(tester, width: 430, height: 1000);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
 
-    expect(find.text('María López'), findsOneWidget);
+    expect(find.text('Agenda de Hoy'), findsOneWidget);
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     await tester.tap(find.byKey(Key('day-${tomorrow.day}')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cita disponible'), findsNWidgets(2));
-    expect(find.text('3 citas'), findsNothing);
+    expect(find.textContaining('Agenda del '), findsNWidgets(2));
+    expect(find.text('Agenda de Hoy'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('practice settings open from the existing home screen', (
+    tester,
+  ) async {
+    await _setViewport(tester, width: 390, height: 844);
+    await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+
+    await tester.ensureVisible(find.text('Gestión de Turnos'));
+    await tester.tap(find.text('Gestión de Turnos'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistPracticeSettingsScreen), findsOneWidget);
+    expect(find.text('Gestión de Práctica y Tarifas'), findsOneWidget);
+    expect(find.text('Modalidad de Atención'), findsOneWidget);
+    expect(find.text('Esquema de Tarifas y Convenios'), findsOneWidget);
+    expect(find.text('Horarios Semanales Atómicos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Volver a la agenda'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PsychologistPracticeSettingsScreen), findsNothing);
+    expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
+  });
+
+  testWidgets('practice settings controls adapt on mobile', (tester) async {
+    await _setViewport(tester, width: 360, height: 800);
+    await tester.pumpWidget(
+      const MaterialApp(home: PsychologistPracticeSettingsScreen()),
+    );
+
+    expect(find.text('Tarifa Particular Estándar'), findsOneWidget);
+    expect(find.text('Evaluación Pre-sesión (GAD/PHQ)'), findsOneWidget);
+    expect(find.byKey(const Key('schedule-S-D')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('15 min'));
+    await tester.tap(find.text('15 min'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('alerts dashboard opens from the home screen', (tester) async {
+    await _setViewport(tester, width: 390, height: 844);
+    await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+
+    await tester.ensureVisible(
+      find.byKey(const Key('openAlertsDashboardButton')),
+    );
+    await tester.tap(find.byKey(const Key('openAlertsDashboardButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistAlertsScreen), findsOneWidget);
+    expect(find.text('Alertas Tempranas y Evolución'), findsOneWidget);
+    expect(find.text('Jaider Mercado'), findsOneWidget);
+    expect(find.text('Karen Lucia Zapata'), findsOneWidget);
+    expect(
+      find.text('Protocolo de Contingencia y Seguridad Clínica'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('alerts dashboard tabs show follow-up and clinical metrics', (
+    tester,
+  ) async {
+    await _setViewport(tester, width: 390, height: 844);
+    await tester.pumpWidget(
+      const MaterialApp(home: PsychologistAlertsScreen()),
+    );
+
+    await tester.tap(find.byKey(const Key('alertsTab-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Seguimiento de pacientes'), findsOneWidget);
+    expect(find.textContaining('3 días sin registro'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('alertsTab-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Métricas clínicas'), findsOneWidget);
+    expect(find.text('Pacientes activos'), findsOneWidget);
+    expect(
+      find.text('Adherencia semanal a tareas TCC y diario'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
