@@ -1,31 +1,16 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_config.dart';
 import '../core/join_reader.dart';
 import '../core/supabase_client.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
-
-/// Error de la capa de datos, ya traducido a algo mostrable.
-///
-/// Sin esto, un `PostgrestException` crudo sube hasta la pantalla y el usuario
-/// ve un mensaje tecnico.
-class RepositoryException implements Exception {
-  const RepositoryException(this.message, {this.esRed = false});
-
-  final String message;
-
-  /// `true` si el problema parece de conectividad o de sesion, no de la
-  /// consulta. La UI puede ofrecer "reintentar" en ese caso.
-  final bool esRed;
-
-  @override
-  String toString() => message;
-}
+import 'psicologo_data_source.dart';
 
 /// Lecturas de la agenda del psicologo.
 ///
 /// Primera pieza de la capa de datos: solo consultas, sin escritura.
-class PsicologoRepository {
+class PsicologoRepository implements PsicologoDataSource {
   PsicologoRepository({SupabaseClient? cliente})
       : _clienteExterno = cliente;
 
@@ -33,6 +18,34 @@ class PsicologoRepository {
 
   Future<SupabaseClient> get _cliente async =>
       _clienteExterno ?? AppSupabase.instance();
+
+  /// Identificador del psicologo del panel.
+  ///
+  /// Intenta primero el RPC `mi_psicologo_id()`, que es el camino correcto y
+  /// ya respeta RLS. Sin sesion autenticada el RPC devuelve `null`, y ahi se
+  /// cae al id de configuracion, que solo sirve para desarrollo.
+  ///
+  /// Lanza [RepositoryException] si no hay ninguna de las dos fuentes.
+  @override
+  Future<int> idPsicologo() async {
+    final cliente = await _cliente;
+    try {
+      // La funcion devuelve `integer`, asi que PostgREST entrega un int plano,
+      // no un mapa con la clave de la funcion.
+      final valor = await cliente.rpc('mi_psicologo_id');
+      if (valor is int) return valor;
+    } on PostgrestException {
+      // Sin sesion el RPC falla. No es un error todavia: se intenta el
+      // respaldo de abajo.
+    }
+
+    final demo = int.tryParse(AppConfig.idPsicologoDemo);
+    if (demo != null && demo > 0) return demo;
+
+    throw const RepositoryException(
+      'No hay sesion de psicologo y no se configuro ID_PSICOLOGO en el .env.',
+    );
+  }
 
   /// Agenda de un psicologo, de la mas antigua a la mas reciente.
   ///
@@ -49,6 +62,7 @@ class PsicologoRepository {
   /// parametro. `mi_psicologo_id()` existe en la base, pero acopla el
   /// repositorio a que haya sesion activa, y esta capa se quiere poder probar
   /// sin login.
+  @override
   Future<List<Cita>> agenda(
     int idPsicologo, {
     bool soloPendientes = false,
@@ -90,6 +104,7 @@ class PsicologoRepository {
   /// `id_psicologo` puede venir nulo en la fila cuando el trigger no pudo
   /// resolverlo, asi que el filtro se hace en Dart y no solo en SQL: `or` con
   /// `is.null` no es equivalente a "me interesan las mias y las huerfanas".
+  @override
   Future<List<Alerta>> alertas(
     int idPsicologo, {
     bool soloAbiertas = true,

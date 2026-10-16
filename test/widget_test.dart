@@ -6,8 +6,27 @@ import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+
+import 'support/fake_psicologo_data.dart';
 
 void main() {
+  // La pantalla del psicologo pide los datos a la capa de datos. Sin esto los
+  // tests pegarian a Supabase de verdad y fallarian por red, no por lo que
+  // verifican. Ademas, con el falso, se comprueba de verdad que la pantalla
+  // arma la agenda a partir de datos externos y no de literales.
+  late FakePsicologoData fake;
+
+  setUp(() {
+    fake = FakePsicologoData();
+    PsicologoData.override = fake;
+  });
+
+  tearDown(() {
+    // Sin limpiar, el global se filtra al test siguiente.
+    PsicologoData.override = null;
+  });
+
   testWidgets('renders the Mindjora clinical sign-in screen', (tester) async {
     await _setViewport(tester);
     await tester.pumpWidget(const MindjoraApp());
@@ -63,7 +82,8 @@ void main() {
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
     expect(find.text('Dra. Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
-    expect(find.text('Karen Lucia Zapata Castaño'), findsOneWidget);
+    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     expect(find.text('Agenda de Hoy'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Perfil de la doctora'));
@@ -158,14 +178,20 @@ void main() {
   ) async {
     await _setViewport(tester, width: 390, height: 844);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+    await tester.pumpAndSettle();
+    // La pantalla pide los datos al montar. Sin esperar, se afirma sobre el
+    // estado de carga y el test pasa por el motivo equivocado.
+    await tester.pumpAndSettle();
 
     expect(find.text('Dra. Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
-    expect(find.text('Karen Lucia Zapata Castaño'), findsOneWidget);
+    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     expect(find.text('Ingresar a Sala Virtual'), findsOneWidget);
     expect(find.text('Agenda de Hoy'), findsOneWidget);
     expect(find.text('Alertas Clínicas Recientes'), findsOneWidget);
-    expect(find.text('Jaider Mercado'), findsOneWidget);
+    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    expect(find.text('Jaider Mercado'), findsWidgets);
     expect(find.text('Aviso de Confidencialidad Sanitaria'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -173,6 +199,7 @@ void main() {
   testWidgets('selecting another day updates the agenda cards', (tester) async {
     await _setViewport(tester, width: 430, height: 1000);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+    await tester.pumpAndSettle();
 
     expect(find.text('Agenda de Hoy'), findsOneWidget);
     final tomorrow = DateTime.now().add(const Duration(days: 1));
@@ -189,6 +216,7 @@ void main() {
   ) async {
     await _setViewport(tester, width: 390, height: 844);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Gestión de Turnos'));
     await tester.tap(find.text('Gestión de Turnos'));
@@ -227,6 +255,7 @@ void main() {
   testWidgets('alerts dashboard opens from the home screen', (tester) async {
     await _setViewport(tester, width: 390, height: 844);
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(
       find.byKey(const Key('openAlertsDashboardButton')),
@@ -236,7 +265,8 @@ void main() {
 
     expect(find.byType(PsychologistAlertsScreen), findsOneWidget);
     expect(find.text('Alertas Tempranas y Evolución'), findsOneWidget);
-    expect(find.text('Jaider Mercado'), findsOneWidget);
+    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    expect(find.text('Jaider Mercado'), findsWidgets);
     expect(find.text('Karen Lucia Zapata'), findsOneWidget);
     expect(
       find.text('Protocolo de Contingencia y Seguridad Clínica'),
