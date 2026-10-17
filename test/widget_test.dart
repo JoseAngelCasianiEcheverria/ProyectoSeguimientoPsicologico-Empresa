@@ -6,6 +6,7 @@ import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
 import 'support/fake_psicologo_data.dart';
@@ -17,9 +18,14 @@ void main() {
   // arma la agenda a partir de datos externos y no de literales.
   late FakePsicologoData fake;
 
+  // El login ya no es de mentira: consulta Supabase de verdad. Sin este doble,
+  // los tests que entran por el formulario pegarian a la red.
+  late AuthService authFalso;
+
   setUp(() {
     fake = FakePsicologoData();
     PsicologoData.override = fake;
+    authFalso = _AuthQuePasa();
   });
 
   tearDown(() {
@@ -29,7 +35,7 @@ void main() {
 
   testWidgets('renders the Mindjora clinical sign-in screen', (tester) async {
     await _setViewport(tester);
-    await tester.pumpWidget(const MindjoraApp());
+    await tester.pumpWidget(MindjoraApp(auth: authFalso));
 
     expect(find.text('MINDJORA'), findsOneWidget);
     expect(find.text('Acceso Especialista'), findsOneWidget);
@@ -43,7 +49,7 @@ void main() {
     tester,
   ) async {
     await _setViewport(tester, width: 360, height: 800);
-    await tester.pumpWidget(const MindjoraApp());
+    await tester.pumpWidget(MindjoraApp(auth: authFalso));
 
     expect(find.text('Acceso Especialista'), findsOneWidget);
     expect(find.text('Verificación en dos pasos (2FA)'), findsOneWidget);
@@ -54,7 +60,7 @@ void main() {
     tester,
   ) async {
     await _setViewport(tester);
-    await tester.pumpWidget(const MindjoraApp());
+    await tester.pumpWidget(MindjoraApp(auth: authFalso));
     final submitButton = find.widgetWithText(
       FilledButton,
       'Acceder al Consultorio',
@@ -95,7 +101,7 @@ void main() {
 
   testWidgets('shows and hides the password', (tester) async {
     await _setViewport(tester);
-    await tester.pumpWidget(const MindjoraApp());
+    await tester.pumpWidget(MindjoraApp(auth: authFalso));
 
     expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     final showPassword = find.byTooltip('Mostrar contraseña');
@@ -116,7 +122,7 @@ void main() {
     tester,
   ) async {
     await _setViewport(tester);
-    await tester.pumpWidget(const MindjoraApp());
+    await tester.pumpWidget(MindjoraApp(auth: authFalso));
     final registerLink = find.text('Solicitar alta de colegiado');
 
     await tester.ensureVisible(registerLink);
@@ -313,4 +319,18 @@ Future<void> _setViewport(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+/// Servicio de autenticacion que siempre deja entrar.
+class _AuthQuePasa extends AuthService {
+  @override
+  Future<ResultadoLogin> iniciarSesion(String correo, String contrasena) async {
+    return const ResultadoLogin.ok();
+  }
+
+  @override
+  Future<void> cerrarSesion() async {
+    // El cierre real consulta Supabase; en tests solo hace falta el efecto de
+    // volver al login.
+  }
 }

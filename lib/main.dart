@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/theme/app_theme.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -11,7 +12,10 @@ void main() {
 }
 
 class MindjoraApp extends StatelessWidget {
-  const MindjoraApp({super.key});
+  const MindjoraApp({super.key, this.auth});
+
+  /// Se inyecta en los tests para que el flujo de login no dependa de la red.
+  final AuthService? auth;
 
   @override
   Widget build(BuildContext context) {
@@ -19,13 +23,18 @@ class MindjoraApp extends StatelessWidget {
       title: 'Mindjora | Portal clínico',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const LoginScreen(),
+      home: LoginScreen(auth: auth),
     );
   }
 }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.auth});
+
+  /// Se inyecta en los tests para probar el login sin pegarle a la red.
+  ///
+  /// Si es `null` se usa el servicio real contra Supabase.
+  final AuthService? auth;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -33,6 +42,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  late final AuthService _auth = widget.auth ?? AuthService();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
@@ -57,16 +68,45 @@ class _LoginScreenState extends State<LoginScreen> {
       );
   }
 
-  void _submit() {
+  bool _entrando = false;
+
+  /// Intenta iniciar sesion contra Supabase Auth.
+  ///
+  /// Antes solo comprobaba que los campos no estuvieran vacios y navega. Eso
+  /// dejaba entrar con cualquier correo y cualquier contrasena. Ahora la
+  /// decision la toma la base: si no hay sesion valida, no se entra.
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_entrando) return;
+
+    setState(() => _entrando = true);
+    final resultado = await _auth.iniciarSesion(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _entrando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.textoParaUsuario);
+      return;
+    }
+
     final navigator = Navigator.of(context);
     navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => PsychologistHomeScreen(
-          onLogout: () {
+          onLogout: () async {
+            await _auth.cerrarSesion();
+            // Ojo: aqui NO se puede usar `mounted` de este State. El login ya
+            // fue reemplazado por el home, asi que este State esta desmontado
+            // y `mounted` siempre seria false: la condicion cortaria el
+            // logout y dejaria al usuario atrapado en el panel.
+            // El navigator sigue vivo porque el home esta montado sobre el.
+            if (!navigator.mounted) return;
             navigator.pushReplacement(
               MaterialPageRoute<void>(
-                builder: (_) => const LoginScreen(),
+                builder: (_) => LoginScreen(auth: widget.auth),
               ),
             );
           },
@@ -252,11 +292,25 @@ class _LoginScreenState extends State<LoginScreen> {
             SizedBox(
               height: 58,
               child: FilledButton.icon(
-                onPressed: _submit,
-                icon: const Icon(Icons.calendar_month_outlined, size: 22),
-                label: const Text(
-                  'Acceder al Consultorio',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                // Mientras consulta no se puede volver a pulsar: sin esto,
+                // dos toques seguidos abren dos sesiones.
+                onPressed: _entrando ? null : _submit,
+                icon: _entrando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.calendar_month_outlined, size: 22),
+                label: Text(
+                  _entrando ? 'Verificando...' : 'Acceder al Consultorio',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.inkBlue,

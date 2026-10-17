@@ -45,7 +45,11 @@ class AppSupabase {
   @visibleForTesting
   static void overrideWith(SupabaseClient client) => _client = client;
 
-  @visibleForTesting
+  /// Limpia el cliente cacheado.
+  ///
+  /// No es solo para tests: cerrar sesion necesita olvidar el cliente, porque
+  /// si no la siguiente persona que entre en el mismo navegador heredaria la
+  /// sesion anterior.
   static void reset() => _client = null;
 
   /// `true` si ya se inicializo, sin dispararla.

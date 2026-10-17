@@ -17,6 +17,7 @@ import 'package:mindjora_clinica/main.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/theme/app_theme.dart';
 
@@ -69,6 +70,13 @@ void main() {
   // esto estos tests pegarian a Supabase de verdad, con lo que fallarian por
   // red y no por el desbordamiento que quieren verificar.
   setUp(() => PsicologoData.override = FakePsicologoData());
+  // El login ahora autentica de verdad, asi que sin este doble estos tests
+  // pegarian a Supabase y fallarian por red en vez de por el desbordamiento
+  // que quieren medir.
+  late AuthService authFalso;
+  setUp(() {
+    authFalso = _AuthQuePasa();
+  });
   tearDown(() => PsicologoData.override = null);
 
   for (final entrada in anchos.entries) {
@@ -78,7 +86,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await _viewport(tester, tam[0], tam[1]);
-      await tester.pumpWidget(const MindjoraApp());
+      await tester.pumpWidget(MindjoraApp(auth: authFalso));
 
       final boton = find.widgetWithText(FilledButton, 'Acceder al Consultorio');
       await tester.ensureVisible(boton);
@@ -170,5 +178,22 @@ class _HomeEnvuelto extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Servicio de autenticacion que siempre deja entrar.
+///
+/// Existe porque el login paso a consultar Supabase de verdad, y estos tests
+/// miden desbordamientos de layout, no autenticacion.
+class _AuthQuePasa extends AuthService {
+  @override
+  Future<ResultadoLogin> iniciarSesion(String correo, String contrasena) async {
+    return const ResultadoLogin.ok();
+  }
+
+  @override
+  Future<void> cerrarSesion() async {
+    // El cierre real consulta Supabase; en tests solo hace falta el efecto de
+    // volver al login.
   }
 }

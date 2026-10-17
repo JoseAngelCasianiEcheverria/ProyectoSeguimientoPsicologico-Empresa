@@ -1,0 +1,174 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mindjora_clinica/main.dart';
+import 'package:mindjora_clinica/psychologist_home_screen.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
+
+/// Pruebas del inicio de sesion.
+///
+/// La pregunta que estas pruebas responden es una sola y es de seguridad:
+/// **¿deja entrar a alguien que no deberia?**
+///
+/// Antes de esto, `_submit` comprobaba que los campos no estuvieran vacios y
+/// navegaba. Cualquier correo con cualquier contrasena pasaba.
+class FakeAuth extends AuthService {
+  FakeAuth(this.futuro);
+
+  /// Lo que va a devolver el proximo intento.
+  final Future<ResultadoLogin> futuro;
+
+  /// Emails con los que se llamo, en orden.
+  final List<String> correos = <String>[];
+
+  @override
+  Future<ResultadoLogin> iniciarSesion(String correo, String contrasena) {
+    correos.add(correo);
+    return futuro;
+  }
+}
+
+void main() {
+  Future<void> entrar(WidgetTester tester, FakeAuth fake) async {
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(auth: fake)));
+    await tester.enterText(
+      find.byKey(const Key('emailField')),
+      'alguien@demo.test',
+    );
+    await tester.enterText(
+      find.byKey(const Key('passwordField')),
+      'lo-que-sea',
+    );
+    // El boton queda fuera de pantalla con el viewport por defecto de los
+    // tests. Sin esto, el tap no llega a tocarlo y la prueba pasa por el
+    // motivo equivocado.
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+  }
+
+  testWidgets('con credenciales validas entra al panel', (tester) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsOneWidget);
+    expect(fake.correos, ['alguien@demo.test']);
+  });
+
+  testWidgets('con contrasena incorrecta NO entra', (tester) async {
+    final fake = FakeAuth(
+      Future.value(
+        const ResultadoLogin.error(
+          FalloDeLogin.credenciales,
+          'Correo o contrasena incorrectos.',
+        ),
+      ),
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    // Lo que importa: sigue en el login y hay un mensaje.
+expect(find.byType(PsychologistHomeScreen), findsNothing);
+  });
+
+  testWidgets('con correo inexistente NO entra y no dice que no existe',
+      (tester) async {
+    // Supabase devuelve el mismo error para "no existe" y "mal contrasena",
+    // y la app debe hacer lo mismo: confirmar que alguien esta registrado en
+    // la plataforma es filtrar informacion.
+    final fake = FakeAuth(
+      Future.value(
+        const ResultadoLogin.error(
+          FalloDeLogin.credenciales,
+          'Correo o contrasena incorrectos.',
+        ),
+      ),
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(find.textContaining('no existe'), findsNothing);
+    expect(find.text('Correo o contrasena incorrectos.'), findsOneWidget);
+  });
+
+  testWidgets('con correo sin confirmar avisa del motivo', (tester) async {
+    final fake = FakeAuth(
+      Future.value(
+        const ResultadoLogin.error(
+          FalloDeLogin.correoSinConfirmar,
+          'Tu correo aun no esta confirmado. Revisa tu bandeja de entrada.',
+        ),
+      ),
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(find.textContaining('confirmado'), findsOneWidget);
+  });
+
+  testWidgets('sin red avisa y deja reintentar', (tester) async {
+    final fake = FakeAuth(
+      Future.value(
+        const ResultadoLogin.error(
+          FalloDeLogin.red,
+          'No pudimos conectarnos. Revisa tu conexion e intenta de nuevo.',
+        ),
+      ),
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    // Y el boton vuelve a estar disponible para reintentar.
+    final boton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    expect(boton.onPressed, isNotNull);
+  });
+
+  testWidgets('mientras verifica, el boton se bloquea', (tester) async {
+    // Sin esto, un doble toque abre dos sesiones.
+    final lento = Completer<ResultadoLogin>();
+    final fake = FakeAuth(lento.future);
+
+    await entrar(tester, fake);
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pump();
+
+    expect(find.text('Verificando...'), findsOneWidget);
+    expect(fake.correos.length, 1);
+
+    lento.complete(const ResultadoLogin.ok());
+    await tester.pumpAndSettle();
+    expect(find.byType(PsychologistHomeScreen), findsOneWidget);
+  });
+
+  testWidgets('no lanza si el formulario esta vacio', (tester) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(auth: fake)));
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ingresa tu correo profesional.'), findsOneWidget);
+    // Ni siquiera se consulto la base.
+    expect(fake.correos, isEmpty);
+  });
+}
