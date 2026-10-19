@@ -12,19 +12,31 @@ Dart para Android, iOS y web.
 
 ## Ejecutar
 
+La configuracion de Supabase se lee en **tiempo de compilacion** desde `.env`,
+por eso el flag `--dart-define-from-file` no es opcional: sin el, la app
+arranca y muestra el aviso "La app no esta conectada a la base de datos".
+
 ```sh
 flutter pub get
-flutter run -d chrome
-flutter run -d <device-id>
+flutter run -d chrome --dart-define-from-file=.env
+flutter run -d <device-id> --dart-define-from-file=.env
+```
+
+La primera vez, crea el archivo local a partir de la plantilla:
+
+```sh
+cp .env.example .env
 ```
 
 ## Compilar
 
 ```sh
-flutter build web
-flutter build apk
-flutter build ios
+flutter build web --dart-define-from-file=.env
+flutter build apk --dart-define-from-file=.env
+flutter build ios --dart-define-from-file=.env
 ```
+
+Cambiar la clave de Supabase exige recompilar: no basta con recargar.
 
 `flutter build ios` requiere macOS y Xcode. El proyecto no incluye targets de
 escritorio.
