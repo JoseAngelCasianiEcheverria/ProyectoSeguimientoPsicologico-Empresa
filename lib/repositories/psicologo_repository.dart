@@ -5,6 +5,7 @@ import '../core/join_reader.dart';
 import '../core/supabase_client.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
+import '../models/perfil_psicologo.dart';
 import 'psicologo_data_source.dart';
 
 /// Lecturas de la agenda del psicologo.
@@ -45,6 +46,51 @@ class PsicologoRepository implements PsicologoDataSource {
     throw const RepositoryException(
       'No hay sesion de psicologo y no se configuro ID_PSICOLOGO en el .env.',
     );
+  }
+
+  /// Nombre y datos publicos del psicologo.
+  ///
+  /// El nombre no esta en `psicologo`: vive en `usuario`. Las dos tablas
+  /// comparten clave (FK `psicologo_id_psicologo_fkey`), asi que el nombre se
+  /// pide con un join de **un** salto: `psicologo -> usuario`.
+  ///
+  /// La RLS de `usuario` deja leer la fila propia, asi que este SELECT
+  /// devuelve el nombre del psicologo que esta conectado y nada mas. Esa misma
+  /// politica es la que impide ver el nombre de los pacientes.
+  @override
+  Future<PerfilPsicologo> perfil(int idPsicologo) async {
+    final cliente = await _cliente;
+
+// `maybeSingle` se resuelve fuera del envoltorio de `_enviar` porque su
+      // tipo es `Future<Map?>` y no `Future<List<Map>>`. El try/catch repite
+      // la traduccion de errores a proposito: asi el perfil falla con el mismo
+      // `RepositoryException` que la agenda, en vez de soltarse un
+      // `PostgrestException` crudo.
+    Map<String, dynamic>? datos;
+    try {
+      datos = await cliente
+          .from('psicologo')
+          .select(
+            'id_psicologo, es_independiente, tarifa_base, '
+            'usuario!psicologo_id_psicologo_fkey(nombre)',
+          )
+          .eq('id_psicologo', idPsicologo)
+          .maybeSingle();
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo leer el perfil (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+
+    if (datos == null) {
+      throw const RepositoryException(
+        'No se encontro el perfil de este psicologo.',
+      );
+    }
+    return PerfilPsicologo.desdeFila(aFilasPlanas([datos])[0]);
   }
 
   /// Agenda de un psicologo, de la mas antigua a la mas reciente.

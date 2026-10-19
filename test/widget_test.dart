@@ -86,13 +86,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
-    expect(find.text('Dra. Yani Casiani'), findsOneWidget);
+    expect(find.text('Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
     // Aparece en la proxima consulta, en la agenda y en la alerta.
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     expect(find.text('Agenda de Hoy'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Perfil de la doctora'));
+    await tester.tap(find.byTooltip('Perfil profesional'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
@@ -189,7 +189,7 @@ void main() {
     // estado de carga y el test pasa por el motivo equivocado.
     await tester.pumpAndSettle();
 
-    expect(find.text('Dra. Yani Casiani'), findsOneWidget);
+    expect(find.text('Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
     // Aparece en la proxima consulta, en la agenda y en la alerta.
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);

@@ -4,6 +4,7 @@ import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 
 import 'models/alerta.dart';
 import 'models/cita.dart';
+import 'models/perfil_psicologo.dart';
 import 'repositories/psicologo_data_source.dart';
 
 const _page = Color(0xFFF8F9F6);
@@ -33,6 +34,12 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   // para cuando todavia no llego, cuando fallo, o cuando no hay nada.
   List<Cita> _citas = const <Cita>[];
   List<Alerta> _alertas = const <Alerta>[];
+
+  /// Encabezado de la pantalla. Antes lo traia escrito en el widget
+  /// ("Dra. Yani Casiani", "Reg. Nac. 8421"), asi que con otro psicologo
+  /// moria mostrando datos falsos. Ahora sale de la base.
+  PerfilPsicologo? _perfil;
+
   bool _cargando = true;
   String? _error;
 
@@ -50,12 +57,32 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     try {
       final fuente = PsicologoData.resolver();
       final id = await fuente.idPsicologo();
+
+      // El encabezado va aparte: si el perfil falla, la agenda sigue siendo
+      // util. Un error aqui no debe vaciar la pantalla.
+      //
+      // Se atrapa cualquier excepcion, no solo `RepositoryException`: el
+      // encabezado es cosmetico y no tiene por que tumbar el panel.
+      PerfilPsicologo? perfil;
+      try {
+        perfil = await fuente.perfil(id);
+      } catch (_) {
+        perfil = null;
+      }
+
+      // El rango tiene que cubrir los 5 dias que ofrece la tira de fechas.
+      // Con 24 horas, la cita de manana no salia y la tira no podia filtrar.
       final desde = DateTime.now();
-      final hasta = desde.add(const Duration(days: 1));
+      final hasta = DateTime(
+        _today.year,
+        _today.month,
+        _today.day,
+      ).add(const Duration(days: 5));
       final citas = await fuente.agenda(id, desde: desde, hasta: hasta);
       final alertas = await fuente.alertas(id);
       if (!mounted) return;
       setState(() {
+        _perfil = perfil;
         _citas = citas;
         _alertas = alertas;
         _cargando = false;
@@ -196,11 +223,22 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   }
 
   Widget _buildProfileHeader() {
+    final perfil = _perfil;
+
+    // El encabezado se construye con lo que hay, no con lo que se supone. Sin
+    // perfil muestra un marcador, nunca un nombre de relleno.
+    final nombre = perfil?.nombre;
+    final iniciales = nombre == null || nombre.isEmpty ? '--' : _iniciales(nombre);
+
     return Row(
       children: [
-        const _Avatar(initials: 'YC', background: Color(0xFFE7EAE5), size: 54),
+        _Avatar(
+          initials: iniciales,
+          background: const Color(0xFFE7EAE5),
+          size: 54,
+        ),
         const SizedBox(width: 14),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -209,8 +247,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                 spacing: 7,
                 children: [
                   Text(
-                    'Dra. Yani Casiani',
-                    style: TextStyle(
+                    nombre ?? 'Cargando perfil...',
+                    style: const TextStyle(
                       color: _ink,
                       fontSize: 22,
                       height: 1.15,
@@ -218,13 +256,15 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                       fontFamily: 'serif',
                     ),
                   ),
-                  Icon(Icons.verified_rounded, color: _green, size: 18),
+                  // La insignia de verificado daba a entender que la
+                  // habilitacion estaba comprobada contra el registro. No hay
+                  // columna que lo compruebe, asi que se quita.
                 ],
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                'Psicología Clínica • Enfoque TCC • Reg. Nac. 8421',
-                style: TextStyle(color: _muted, fontSize: 13),
+                perfil?.descripcion ?? '',
+                style: const TextStyle(color: _muted, fontSize: 13),
               ),
             ],
           ),
@@ -233,7 +273,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         IconButton(
           key: const Key('refreshAgendaButton'),
           tooltip: 'Actualizar agenda',
-          onPressed: () => _showNotice('Agenda actualizada.'),
+          onPressed: _cargar,
           icon: const Icon(Icons.sync_rounded, color: _blue),
           style: IconButton.styleFrom(
             side: const BorderSide(color: _line),
@@ -243,12 +283,17 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           ),
         ),
         PopupMenuButton<_ProfileAction>(
-          tooltip: 'Perfil de la doctora',
+          tooltip: 'Perfil profesional',
           onSelected: (action) {
             if (action == _ProfileAction.logout) {
               widget.onLogout?.call();
             } else {
-              _showNotice('Perfil profesional de Dra. Yani Casiani.');
+              final nombre = _perfil?.nombre;
+              _showNotice(
+                nombre == null
+                    ? 'No se pudo cargar el perfil.'
+                    : 'Perfil profesional de $nombre.',
+              );
             }
           },
           itemBuilder: (context) => const [
@@ -282,6 +327,10 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           if (offset > 0) const SizedBox(width: 8),
           Expanded(
             child: _DateCard(
+              // La clave permite que un test toque "el dia de manana" sin
+              // adivinar el nombre del dia de la semana, que cambia segun
+              // el reloj.
+              key: Key('dia-$offset'),
               date: _today.add(Duration(days: offset)),
               dayLabel: _weekdayNames[(_today.weekday - 1 + offset) % 7],
               selected: offset == _selectedDayOffset,
@@ -303,7 +352,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             icon: Icons.calendar_month_outlined,
             label: 'CITAS',
             value: _cargando ? '--' : '$citasHoy',
-            subtitle: 'Programadas hoy',
+            subtitle: 'Proximos dias',
             color: _green,
           ),
         ),
@@ -402,7 +451,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Ficha #SV-${cita.idPaciente}',
+                          cita.modalidad.etiqueta,
                           style: const TextStyle(color: _muted, fontSize: 13),
                         ),
                         const _Dot(),
@@ -482,6 +531,30 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     );
   }
 
+  /// Citas que caen en el dia que esta seleccionado en la tira de fechas.
+///
+/// Antes la tira de fechas no filtraba nada: se tocaba "manana" y salia la
+/// misma lista de siempre, incluida la cita de hoy. El titulo decia "Agenda
+/// de Hoy" mientras la lista mezclaba varios dias.
+///
+/// La comparacion es por fecha local, no por instante: dos citas del mismo dia
+/// son del mismo dia aunque esten a distinta hora.
+List<Cita> get _citasDelDiaSeleccionado {
+    final dia = DateTime(
+      _today.year,
+      _today.month,
+      _today.day,
+    ).add(Duration(days: _selectedDayOffset));
+
+    return _citas
+        .where((c) {
+          final f = c.fechaHora.toLocal();
+          return f.year == dia.year && f.month == dia.month && f.day == dia.day;
+        })
+        .toList()
+      ..sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+  }
+
   Widget _buildAgenda() {
     if (_cargando) {
       return const _AgendaEstado(mensaje: 'Cargando agenda...');
@@ -493,13 +566,18 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         onReintentar: _cargar,
       );
     }
+    final citasDelDia = _citasDelDiaSeleccionado;
     if (_citas.isEmpty) {
+      return const _AgendaEstado(mensaje: 'No hay citas para este dia.');
+    }
+    if (citasDelDia.isEmpty) {
       return const _AgendaEstado(mensaje: 'No hay citas para este dia.');
     }
 
     return Column(
+      key: const Key('agendaLista'),
       children: [
-        for (final cita in _citas) ...[
+        for (final cita in citasDelDia) ...[
           _AgendaTile(
             key: ValueKey('cita-${cita.id}'),
             time: _hora(cita.fechaHora),
@@ -945,6 +1023,7 @@ class _Avatar extends StatelessWidget {
 
 class _DateCard extends StatelessWidget {
   const _DateCard({
+    super.key,
     required this.date,
     required this.dayLabel,
     required this.selected,

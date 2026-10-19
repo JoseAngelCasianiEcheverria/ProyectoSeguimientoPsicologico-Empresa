@@ -1,5 +1,6 @@
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
+import 'package:mindjora_clinica/models/perfil_psicologo.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
 /// Fuente de datos falsa para los tests de la pantalla del psicologo.
@@ -14,17 +15,30 @@ class FakePsicologoData implements PsicologoDataSource {
   FakePsicologoData({
     List<Cita>? citas,
     List<Alerta>? alertas_,
+    PerfilPsicologo? perfil,
     this.idPsicologoRespuesta = 19,
     this.fallaAlCargar = false,
+    this.fallaSoloElPerfil = false,
     this.duracionCarga = Duration.zero,
   })  : citas = citas ?? _citasPorDefecto(),
-        alertasDe = alertas_ ?? _alertasPorDefecto();
+        alertasDe = alertas_ ?? _alertasPorDefecto(),
+        perfil_ = perfil ?? _perfilPorDefecto();
 
   static const int idPsicologoDemo = 19;
 
   List<Cita> citas;
   List<Alerta> alertasDe;
+
+  /// Perfil que devuelve [perfil]. Se puede pasar otro para comprobar que el
+  /// encabezado usa datos externos y no el nombre que esta escrito en el
+  /// widget.
+  PerfilPsicologo perfil_;
+
   final int idPsicologoRespuesta;
+
+  /// Si es `true`, solo el perfil falla. La agenda y las alertas deben seguir
+  /// llego: el encabezado no puede dejar en blanco el resto de la pantalla.
+  final bool fallaSoloElPerfil;
 
   /// Si es `true`, toda consulta lanza. Sirve para probar el estado de error.
   final bool fallaAlCargar;
@@ -45,6 +59,14 @@ class FakePsicologoData implements PsicologoDataSource {
     if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
     if (fallaAlCargar) throw Exception('sin red');
     return idPsicologoRespuesta;
+  }
+
+  @override
+  Future<PerfilPsicologo> perfil(int idPsicologo) async {
+    llamadas.add('perfil($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar || fallaSoloElPerfil) throw Exception('sin red');
+    return perfil_;
   }
 
   @override
@@ -125,6 +147,17 @@ class FakePsicologoData implements PsicologoDataSource {
       ),
     ];
   }
+
+  /// Perfil de la psicologa del repo sembrado.
+  ///
+  /// `es_independiente` en `true` y `tarifa_base` en 180000 son los valores
+  /// reales de la fila 19.
+  static PerfilPsicologo _perfilPorDefecto() => const PerfilPsicologo(
+        id: idPsicologoDemo,
+        nombre: 'Yani Casiani',
+        esIndependiente: true,
+        tarifaBase: 180000,
+      );
 
   /// Las dos alertas que genero el trigger con los datos sembrados: la de
   /// Karen es MEDIA y la de Jaider es ALTA. Como el tablero ordena por

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/alerta.dart';
 import '../models/cita.dart';
+import '../models/perfil_psicologo.dart';
 import 'psicologo_repository.dart';
 
 /// Error de la capa de datos, ya traducido a algo mostrable.
@@ -33,6 +34,11 @@ class RepositoryException implements Exception {
 abstract interface class PsicologoDataSource {
   /// Identificador del psicologo whose panel se esta mostrando.
   Future<int> idPsicologo();
+
+  /// Nombre y datos del psicologo, para el encabezado.
+  ///
+  /// Se consulta porque el encabezado antes lo traia escrito en el widget.
+  Future<PerfilPsicologo> perfil(int idPsicologo);
 
   /// Citas de la agenda.
   Future<List<Cita>> agenda(

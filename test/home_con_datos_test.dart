@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
+import 'package:mindjora_clinica/models/perfil_psicologo.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
@@ -51,10 +52,11 @@ void main() {
 
   testWidgets('muestra la cita pendiente con su motivo de la base',
       (tester) async {
+    // La cita inmediata del doble esta a "ahora + 30 min", asi que siempre es
+    // la proxima y su motivo tiene que aparecer sin importar la hora.
     await abrir(tester, fake);
 
     expect(find.text('Primera Sesion Evaluacion'), findsWidgets);
-    expect(find.text('Seguimiento Ansiedad Social'), findsWidgets);
   });
 
   testWidgets('muestra el estado de carga antes de responder', (tester) async {
@@ -149,7 +151,9 @@ void main() {
 
     expect(find.text('SIN CONSULTAS PROGRAMADAS'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsNothing);
-    expect(find.textContaining('En '), findsNothing);
+    // Cuenta regresiva ("En 30 min", "En 6 h"): el numero es el que
+    // delata el texto fijo, no la palabra.
+    expect(find.textContaining(RegExp(r'En \d')), findsNothing);
   });
 
   testWidgets('sin citas, el contador de pacientes no inventa', (tester) async {
@@ -212,7 +216,154 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+
+  // --- Encabezado: que el nombre venga de la base y no del codigo -----------
+
+  testWidgets('el encabezado usa el nombre que trae la base', (tester) async {
+    await abrir(
+      tester,
+      FakePsicologoData(
+        perfil: const PerfilPsicologo(
+          id: 19,
+          nombre: 'Rita Mosquera',
+          esIndependiente: false,
+        ),
+      ),
+    );
+
+    expect(find.text('Rita Mosquera'), findsOneWidget);
+    // Y el nombre que estaba escrito en el widget no aparece por ningun lado.
+    expect(find.textContaining('Yani Casiani'), findsNothing);
+  });
+
+  testWidgets('el encabezado no inventa matricula ni enfoque', (tester) async {
+    await abrir(tester, fake);
+
+    // Estas cadenas estaban fijas en el encabezado y no hay columna que las
+    // respalde: `psicologo` solo tiene tarifa, empresa e independiente.
+    // Nota: 'TCC' si puede aparecer mas abajo, pero solo porque es el motivo
+    // de consulta que trae la base, no porque el encabezado lo invente.
+    expect(find.textContaining('Reg.'), findsNothing);
+    expect(find.textContaining('Matr'), findsNothing);
+    expect(find.textContaining('Enfoque TCC'), findsNothing);
+    expect(find.text('Practica independiente'), findsOneWidget);
+  });
+
+  testWidgets('la descripcion sale de es_independiente en true', (tester) async {
+    await abrir(
+      tester,
+      FakePsicologoData(
+        perfil: const PerfilPsicologo(
+          id: 19,
+          nombre: 'Rita Mosquera',
+          esIndependiente: true,
+        ),
+      ),
+    );
+    expect(find.text('Practica independiente'), findsOneWidget);
+  });
+
+  testWidgets('la descripcion sale de es_independiente en false',
+      (tester) async {
+    await abrir(
+      tester,
+      FakePsicologoData(
+        perfil: const PerfilPsicologo(
+          id: 19,
+          nombre: 'Rita Mosquera',
+          esIndependiente: false,
+        ),
+      ),
+    );
+    expect(find.text('Vinculado a empresa'), findsOneWidget);
+  });
+
+  testWidgets('si el perfil falla, la agenda sigue mostrandose', (tester) async {
+    // El encabezado no puede ser quien vacie la pantalla.
+    await abrir(tester, FakePsicologoData(fallaSoloElPerfil: true));
+
+    expect(find.text('Cargando perfil...'), findsOneWidget);
+    // Y la agenda de hoy no se cae: la cita de ahora mismo sigue ahi.
+    expect(find.text('Jaider Mercado'), findsWidgets);
+    expect(find.text('CITAS'), findsOneWidget);
+  });
+
+  testWidgets('no inventa numero de ficha a partir del id del paciente',
+      (tester) async {
+    await abrir(tester, fake);
+
+    // Antes la app armaba "Ficha #SV-20" con el id del paciente. No hay
+    // columna de ficha en el esquema, asi que el numero era de la nada.
+    expect(find.textContaining('SV-'), findsNothing);
+    expect(find.textContaining('Ficha #'), findsNothing);
+  });
+
+  testWidgets('la tira de fechas filtra de verdad', (tester) async {
+    // Antes el titulo decia "Agenda de Hoy" pero la lista no cambiaba al
+    // tocar otro dia: salia siempre lo mismo.
+    //
+    // Las citas se colocan a mediodia de hoy y de manana a proposito. Con
+    // offsets relativos a "ahora" (ahora + 2 h, por ejemplo) la prueba
+    // dependia del reloj: a las 23:00 esa cita ya es de manana y el test
+    // fallaba sin que hubiera cambiado el codigo.
+    final hoy = DateUtils.dateOnly(DateTime.now());
+    final fuente = FakePsicologoData(citas: <Cita>[
+      Cita(
+        id: 90,
+        idPaciente: 90,
+        idPsicologo: 19,
+        fechaHora: hoy.add(const Duration(hours: 12)),
+        estado: EstadoCita.confirmada,
+        modalidad: TipoModalidad.teleconsulta,
+        motivoConsulta: 'Motivo de hoy',
+        nombrePaciente: 'Paciente De Hoy',
+      ),
+      Cita(
+        id: 91,
+        idPaciente: 91,
+        idPsicologo: 19,
+        fechaHora: hoy.add(const Duration(days: 1, hours: 12)),
+        estado: EstadoCita.pendiente,
+        modalidad: TipoModalidad.presencial,
+        motivoConsulta: 'Motivo de manana',
+        nombrePaciente: 'Paciente De Manana',
+      ),
+    ]);
+
+    await abrir(tester, fuente);
+
+    Finder enAgenda(String texto) => find.descendant(
+          of: find.byKey(const Key('agendaLista')),
+          matching: find.text(texto),
+        );
+
+    expect(find.text('Agenda de Hoy'), findsOneWidget);
+    expect(enAgenda('Motivo de hoy'), findsWidgets);
+    expect(enAgenda('Motivo de manana'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('dia-1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Agenda de Hoy'), findsNothing);
+    expect(find.textContaining('Agenda del'), findsOneWidget);
+    expect(enAgenda('Motivo de manana'), findsWidgets);
+    expect(enAgenda('Motivo de hoy'), findsNothing);
+  });
+
+  testWidgets('el rango alcanza las citas de los dias de la tira',
+      (tester) async {
+    // Con "ahora + 24 h" la cita del dia +1 no llegaba y la agenda se quedaba
+    // solo con el resto del dia, aunque la tira ofrece cinco.
+    await abrir(tester, fake);
+
+    // La cita del dia +1 (Karen, id 3) debe existir en el rango.
+    await tester.tap(find.byKey(const Key('dia-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
+  });
 }
+
 
 /// Fuente que falla el primer intento y despues responde, para probar el
 /// boton de reintentar.
