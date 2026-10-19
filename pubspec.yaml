@@ -57,6 +57,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Logo usado por las pantallas del portal del paciente.
+  assets:
+    - assets/images/logo.jpg
+
   # Fuentes del contrato de diseno: design/design_tokens.json
   # Solo dos familias. Literata para titulos, Inter para interfaz.
   # Instancias estaticas generadas desde las fuentes variables oficiales
