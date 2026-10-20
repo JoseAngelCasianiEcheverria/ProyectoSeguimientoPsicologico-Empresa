@@ -1,0 +1,32 @@
+#!/bin/sh
+# Hook de pre-commit: no deja pasar un secreto.
+#
+# Se instala una vez por maquina:
+#
+#   git config core.hooksPath scripts/hooks
+#
+# Se puede revisar lo que se va a commitear sin commitear:
+#
+#   python scripts/buscar_secretos.py --staged
+#
+# Para saltarlo en una emergencia (y solo en una emergencia):
+#
+#   git commit --no-verify
+
+set -e
+
+RAIZ=$(git rev-parse --show-toplevel)
+cd "$RAIZ"
+
+if ! command -v python >/dev/null 2>&1; then
+  if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+  else
+    echo "pre-commit: no hay Python. Se omite la busqueda de secretos."
+    exit 0
+  fi
+else
+  PY=python
+fi
+
+"$PY" scripts/buscar_secretos.py --staged

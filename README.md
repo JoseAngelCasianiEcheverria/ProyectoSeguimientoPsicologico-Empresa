@@ -89,6 +89,75 @@ La sesion se guarda en el almacen seguro del sistema (Keychain en iOS,
 Keystore en Android) con `flutter_secure_storage`. En web se usa el
 almacenamiento del navegador y la proteccion la da la CSP.
 
+## Verificacion
+
+### En local
+
+```sh
+flutter analyze                 # lints; cuatro de ellos son errores
+flutter test                    # pruebas
+python scripts/buscar_secretos.py            # secretos en todo el arbol
+python scripts/verificar_dependencias.py     # dependencias directas al dia
+```
+
+### Hook de pre-commit
+
+Para que ningun secreto llegue al repositorio, se instala una vez por
+maquina:
+
+```sh
+git config core.hooksPath scripts/hooks
+```
+
+En Linux y macOS hay que darle permiso de ejecucion:
+
+```sh
+chmod +x scripts/hooks/pre-commit
+```
+
+Se puede saltar con `git commit --no-verify`, pero solo en una emergencia.
+
+### Integracion continua
+
+`.github/workflows/verificacion.yml` corre en cada push a `frontend` y
+`main`, y en cada pull request hacia esas ramas:
+
+| Trabajo | Que hace |
+| :--- | :--- |
+| Analisis y pruebas | `flutter analyze`, `flutter test`, y el chequeo de dependencias |
+| Sin secretos | gitleaks sobre el historial completo, con las excepciones en `.gitleaks.toml` |
+| RLS y permisos | `scripts/auditar_rls.sql` contra la base real |
+
+El trabajo de RLS necesita un secreto del repositorio:
+
+```
+SUPABASE_DB_URL = postgres://<usuario>:<contrasena>@<host>:5432/<base>
+```
+
+Sin ese secreto el trabajo se salta con un aviso, no se finge que se comprobo.
+
+La auditoria falla si cualquier tabla de `public` se queda sin RLS, si queda
+una politica de escritura abierta (`USING (true)`), si se abre la lectura de
+una tabla que no sea del catalogo publico, o si una funcion `SECURITY
+DEFINER` queda ejecutable por `anon`.
+
+### Lo que hay que hacer en el panel de Supabase
+
+Estas cosas no se pueden hacer desde el codigo:
+
+- [ ] **Activar la proteccion de contrasenas filtradas** en Authentication >
+      Sign In Providers. Es un aviso del linter de Supabase y no se puede
+      activar por SQL.
+- [ ] **Revisar los 12 avisos de funciones `SECURITY DEFINER`** que el
+      advisor reporta como ejecutables por `authenticated`. La migracion 14
+      deja la de `solicitud_psicologo` con permiso solo para `authenticated`,
+      pero las demas siguen abiertas a ese rol.
+- [ ] **Configurar un CAPTCHA en el alta** (Turnstile). El registro es
+      publico y cada intento crea una fila en `usuario`.
+- [ ] **Revisar los limites de la API** y el tiempo maximo de consulta, para
+      que un script no pueda tumbar la base.
+
+
 ## Estado actual
 
 El login autentica contra Supabase Auth de verdad y comprueba el rol: una

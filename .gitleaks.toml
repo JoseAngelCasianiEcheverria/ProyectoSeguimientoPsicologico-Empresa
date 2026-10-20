@@ -1,0 +1,29 @@
+# Configuracion de gitleaks para este repositorio.
+#
+# gitleaks es el escaner de secretos que corre en CI. La configuracion de
+# aqui es solo la lista de excepciones: el resto son las reglas de
+# gitleaks.
+#
+# Las excepciones son de plantillas: el repositorio menciona el nombre de la
+# clave publica de Supabase en la documentacion, pero nunca con su valor.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Plantillas y documentacion: nombres de variables, no valores."
+paths = [
+  '''(^|/)README\.md$''',
+  '''(^|/)\.env\.example$''',
+  '''(^|/)docs/''',
+  '''(^|/)scripts/''',
+]
+
+[[allowlists]]
+description = "La palabra service_role en permisos de la base no es un secreto."
+regexTarget = "match"
+regexes = [
+  '''service_role\s*,?\s*(authenticated|anon)?\s*$''',
+  '''TO\s+anon,\s*authenticated,\s*service_role''',
+  '''GRANT\s+ALL\s+ON\s+FUNCTIONS\s+TO\s+anon,\s*authenticated,\s*service_role''',
+]
