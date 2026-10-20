@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
 
 const _ink = Color(0xFF24313A);
 const _muted = Color(0xFF5D6A72);
@@ -11,7 +12,10 @@ const _line = Color(0xFFD3D8D1);
 enum _PracticeMode { independent, organization }
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.auth});
+
+  /// Se inyecta en los tests para no pegarle a la red al registrar.
+  final AuthService? auth;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -29,18 +33,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
   ];
 
   final _formKey = GlobalKey<FormState>();
+  late final AuthService _auth = widget.auth ?? AuthService();
   final _nameController = TextEditingController();
   final _titleController = TextEditingController();
   final _licenseController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _organizationController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
   final _selectedApproaches = <String>{
     'TCC (Cognitivo-Conductual)',
     'Humanista / Gestalt',
     'Mindfulness & ACT',
   };
   _PracticeMode _practiceMode = _PracticeMode.organization;
+  bool _enviando = false;
 
   @override
   void dispose() {
@@ -50,6 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _organizationController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -65,7 +75,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_enviando) return;
+
     final isValid = _formKey.currentState!.validate();
     if (_selectedApproaches.isEmpty) {
       _showNotice('Selecciona al menos un enfoque terapéutico.');
@@ -73,10 +85,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (!isValid) return;
 
-    _showNotice(
-      'Perfil completo en este dispositivo. Para enviar los datos y verificar '
-      'tu perfil, falta conectar el servicio seguro de registro.',
+    setState(() => _enviando = true);
+    final resultado = await _auth.registrarPsicologo(
+      nombre: _nameController.text,
+      correo: _emailController.text,
+      contrasena: _passwordController.text,
+      titulo: _titleController.text,
+      colegiatura: _licenseController.text,
+      telefono: _phoneController.text,
+      codigoEmpresa: _practiceMode == _PracticeMode.organization
+          ? _organizationController.text
+          : null,
+      enfoques: _selectedApproaches.toList(growable: false),
     );
+    if (!mounted) return;
+    setState(() => _enviando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.mensaje!);
+      return;
+    }
+
+    if (resultado.requiereConfirmacion) {
+      _showNotice(
+        'Cuenta creada. Revisa tu correo para confirmarla y poder entrar.',
+      );
+      return;
+    }
+
+    // El proyecto no exige confirmar el correo. La cuenta ya quedo creada,
+    // pero se cierra la sesion para que el acceso pase por el login normal.
+    await _auth.cerrarSesion();
+    if (!mounted) return;
+    _showNotice('Cuenta creada. Ya puedes iniciar sesión.');
+    Navigator.of(context).pop();
   }
 
   @override
@@ -105,6 +147,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 16),
                         _buildProfessionalDetails(constraints),
                         const SizedBox(height: 12),
+                        _buildAccess(),
+                        const SizedBox(height: 12),
                         _buildPracticeMode(),
                         const SizedBox(height: 12),
                         _buildApproaches(),
@@ -115,13 +159,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           height: 52,
                           child: FilledButton.icon(
                             key: const Key('registerSubmitButton'),
-                            onPressed: _submit,
-                            icon: const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Registrar y enviar a validación',
+                            onPressed: _enviando ? null : _submit,
+                            icon: _enviando
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              _enviando
+                                  ? 'Creando cuenta...'
+                                  : 'Registrar y enviar a validación',
                             ),
                             style: FilledButton.styleFrom(
                               backgroundColor: _teal,
@@ -166,6 +221,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoNombre'),
             label: 'Nombre completo',
             controller: _nameController,
             hint: 'Lic. Yani Casiani',
@@ -174,6 +230,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoTitulo'),
             label: 'Título profesional',
             controller: _titleController,
             hint: 'Psicóloga Clínica y de la Salud',
@@ -182,6 +239,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoColegiatura'),
             label: 'N° Colegiatura / Matrícula',
             controller: _licenseController,
             hint: 'CPsP-94812',
@@ -198,6 +256,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoCorreo'),
             label: 'Correo institucional o profesional',
             controller: _emailController,
             hint: 'y.casiani@saludintegral.org',
@@ -214,6 +273,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoTelefono'),
             label: 'Teléfono de contacto',
             controller: _phoneController,
             hint: '+51 900 000 000',
@@ -222,6 +282,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
             validator: (value) {
               if ((value?.trim() ?? '').length < 7) {
                 return 'Ingresa un teléfono de contacto válido.';
+              }
+              return null;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccess() {
+    return _RegistrationCard(
+      icon: Icons.lock_outline_rounded,
+      title: 'Acceso al Portal',
+      subtitle: 'Credenciales con las que entrarás a tu panel',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _RegistrationField(
+            key: const Key('registerPasswordField'),
+            label: 'Contraseña',
+            controller: _passwordController,
+            hint: 'Mínimo 8 caracteres',
+            icon: Icons.lock_outline_rounded,
+            obscureText: true,
+            validator: (value) {
+              if ((value ?? '').length < 8) {
+                return 'Usa al menos 8 caracteres.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          _RegistrationField(
+            key: const Key('registerConfirmField'),
+            label: 'Repetir contraseña',
+            controller: _confirmController,
+            hint: 'La misma contraseña',
+            icon: Icons.lock_reset_rounded,
+            obscureText: true,
+            validator: (value) {
+              if (value != _passwordController.text) {
+                return 'Las contraseñas no coinciden.';
               }
               return null;
             },
@@ -573,6 +675,7 @@ class _RegistrationField extends StatelessWidget {
     this.validator,
     this.keyboardType,
     this.suffix,
+    this.obscureText = false,
   });
 
   final double? width;
@@ -583,6 +686,7 @@ class _RegistrationField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final Widget? suffix;
+  final bool obscureText;
 
   @override
   Widget build(BuildContext context) {
@@ -604,6 +708,7 @@ class _RegistrationField extends StatelessWidget {
             controller: controller,
             keyboardType: keyboardType,
             validator: validator,
+            obscureText: obscureText,
             decoration: InputDecoration(
               hintText: hint,
               prefixIcon: Icon(icon, size: 17),

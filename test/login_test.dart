@@ -14,18 +14,33 @@ import 'package:mindjora_clinica/repositories/auth_service.dart';
 /// Antes de esto, `_submit` comprobaba que los campos no estuvieran vacios y
 /// navegaba. Cualquier correo con cualquier contrasena pasaba.
 class FakeAuth extends AuthService {
-  FakeAuth(this.futuro);
+  FakeAuth(this.futuro, {this.rol = 'PSICOLOGO'});
 
   /// Lo que va a devolver el proximo intento.
   final Future<ResultadoLogin> futuro;
 
+  /// Rol que devolveria `mi_rol()` en la base.
+  final String? rol;
+
   /// Emails con los que se llamo, en orden.
   final List<String> correos = <String>[];
+
+  /// Cuantas veces se cerro la sesion. Un login rechazado por rol tiene que
+  /// cerrarla: si no, la cuenta queda con sesion abierta sin haber entrado.
+  int cierres = 0;
 
   @override
   Future<ResultadoLogin> iniciarSesion(String correo, String contrasena) {
     correos.add(correo);
     return futuro;
+  }
+
+  @override
+  Future<String?> rolActual() async => rol;
+
+  @override
+  Future<void> cerrarSesion() async {
+    cierres++;
   }
 }
 
@@ -52,7 +67,9 @@ void main() {
     final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
@@ -70,15 +87,18 @@ void main() {
     );
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     // Lo que importa: sigue en el login y hay un mensaje.
-expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
   });
 
-  testWidgets('con correo inexistente NO entra y no dice que no existe',
-      (tester) async {
+  testWidgets('con correo inexistente NO entra y no dice que no existe', (
+    tester,
+  ) async {
     // Supabase devuelve el mismo error para "no existe" y "mal contrasena",
     // y la app debe hacer lo mismo: confirmar que alguien esta registrado en
     // la plataforma es filtrar informacion.
@@ -92,7 +112,9 @@ expect(find.byType(PsychologistHomeScreen), findsNothing);
     );
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsNothing);
@@ -111,7 +133,9 @@ expect(find.byType(PsychologistHomeScreen), findsNothing);
     );
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsNothing);
@@ -129,7 +153,9 @@ expect(find.byType(PsychologistHomeScreen), findsNothing);
     );
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsNothing);
@@ -146,7 +172,9 @@ expect(find.byType(PsychologistHomeScreen), findsNothing);
     final fake = FakeAuth(lento.future);
 
     await entrar(tester, fake);
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pump();
 
     expect(find.text('Verificando...'), findsOneWidget);
@@ -164,11 +192,63 @@ expect(find.byType(PsychologistHomeScreen), findsNothing);
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Acceder al Consultorio'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Ingresa tu correo profesional.'), findsOneWidget);
     // Ni siquiera se consulto la base.
     expect(fake.correos, isEmpty);
+  });
+
+  testWidgets('una cuenta de paciente no entra al portal', (tester) async {
+    // El caso real: la contrasena es correcta, pero la cuenta es de un
+    // paciente. Sin la guardia de rol entraba y veia un panel vacio.
+    final fake = FakeAuth(
+      Future.value(const ResultadoLogin.ok()),
+      rol: 'PACIENTE',
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(
+      find.text('Esta cuenta no tiene acceso al portal de psicologos.'),
+      findsOneWidget,
+    );
+    // Y la sesion recien abierta se cierra.
+    expect(fake.cierres, 1);
+  });
+
+  testWidgets('una cuenta sin perfil tampoco entra', (tester) async {
+    // Cuenta confirmada pero sin fila en `usuario`: `mi_rol()` devuelve null.
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()), rol: null);
+
+    await entrar(tester, fake);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(fake.cierres, 1);
+  });
+
+  testWidgets('un psicologo entra y conserva la sesion', (tester) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await entrar(tester, fake);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsOneWidget);
+    expect(fake.cierres, 0);
   });
 }

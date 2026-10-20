@@ -329,6 +329,9 @@ class _AuthQuePasa extends AuthService {
   }
 
   @override
+  Future<String?> rolActual() async => 'PSICOLOGO';
+
+  @override
   Future<void> cerrarSesion() async {
     // El cierre real consulta Supabase; en tests solo hace falta el efecto de
     // volver al login.

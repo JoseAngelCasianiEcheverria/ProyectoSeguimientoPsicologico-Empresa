@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_entrando) return;
 
     setState(() => _entrando = true);
-    final resultado = await _auth.iniciarSesion(
+    final resultado = await _auth.iniciarSesionComoPsicologo(
       _emailController.text,
       _passwordController.text,
     );
@@ -116,8 +116,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _openRegistration() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RegisterScreen(auth: widget.auth),
+      ),
+    );
   }
 
   @override
@@ -254,7 +257,11 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: AppColors.inkBlue, size: 24),
+                  const Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.inkBlue,
+                    size: 24,
+                  ),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
@@ -271,7 +278,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(height: 4),
                         Text(
                           'Solicitar código por dispositivo autorizado',
-                          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ),
@@ -395,7 +405,10 @@ class _LoginPageHeader extends StatelessWidget {
           ),
           Text(
             'Portal Clínico v1.4',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: isNarrow ? 12 : 15),
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: isNarrow ? 12 : 15,
+            ),
           ),
         ],
       ),
@@ -469,12 +482,20 @@ class _PrivacyNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.policy_outlined, color: AppColors.textSecondary, size: 20),
+            Icon(
+              Icons.policy_outlined,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
             SizedBox(width: 12),
             Expanded(
               child: Text.rich(
                 TextSpan(
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.5),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
                   children: [
                     TextSpan(
                       text: 'Aviso de Tratamiento: ',

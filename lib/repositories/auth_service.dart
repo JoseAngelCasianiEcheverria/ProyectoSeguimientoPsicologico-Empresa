@@ -26,8 +26,33 @@ enum FalloDeLogin {
   /// No se pudo contactar con el servidor.
   red,
 
+  /// La cuenta existe y la contrasena es correcta, pero no es de un
+  /// psicologo. Sin esta comprobacion cualquier paciente entraba al portal
+  /// clinico y solo veia una pantalla vacia.
+  rolNoAutorizado,
+
   /// Cualquier otra cosa, incluida una sesion cerrada a mitad de camino.
   desconocido,
+}
+
+/// Resultado de un intento de registro.
+///
+/// Un registro puede terminar en tres estados: cuenta creada con sesion,
+/// cuenta creada pendiente de confirmar el correo, o error.
+class ResultadoRegistro {
+  const ResultadoRegistro.exito({required this.requiereConfirmacion})
+    : mensaje = null;
+
+  const ResultadoRegistro.error(this.mensaje) : requiereConfirmacion = false;
+
+  /// `true` cuando Supabase creo la cuenta pero exige confirmar el correo
+  /// antes de abrir sesion.
+  final bool requiereConfirmacion;
+
+  /// Texto para mostrar, o `null` si el registro salio bien.
+  final String? mensaje;
+
+  bool get exito => mensaje == null;
 }
 
 /// Resultado de un intento de inicio de sesion.
@@ -35,9 +60,7 @@ enum FalloDeLogin {
 /// Es una union a proposito: `ok` y `error` nunca estan ambos puestos, y el
 /// compilador obliga a revisar los dos casos.
 class ResultadoLogin {
-  const ResultadoLogin.ok()
-      : fallo = null,
-        mensaje = null;
+  const ResultadoLogin.ok() : fallo = null, mensaje = null;
 
   const ResultadoLogin.error(this.fallo, this.mensaje);
 
@@ -104,6 +127,143 @@ class AuthService {
     }
   }
 
+  /// Inicia sesion y comprueba que la cuenta sea de un psicologo.
+  ///
+  /// La autenticacion sola no alcanza: un paciente tambien tiene credenciales
+  /// validas. Si el rol no es `PSICOLOGO` se cierra la sesion recien abierta y
+  /// se devuelve [FalloDeLogin.rolNoAutorizado].
+  Future<ResultadoLogin> iniciarSesionComoPsicologo(
+    String correo,
+    String contrasena,
+  ) async {
+    final resultado = await iniciarSesion(correo, contrasena);
+    if (!resultado.exito) return resultado;
+
+    if (await rolActual() == 'PSICOLOGO') return resultado;
+
+    await cerrarSesion();
+    return const ResultadoLogin.error(
+      FalloDeLogin.rolNoAutorizado,
+      'Esta cuenta no tiene acceso al portal de psicologos.',
+    );
+  }
+
+  /// Rol del usuario con sesion abierta, o `null` si no hay perfil.
+  ///
+  /// `mi_rol()` es `SECURITY DEFINER` y solo devuelve la fila propia, asi que
+  /// no expone roles ajenos. Se atrapa el error a proposito: un perfil
+  /// incompleto debe tratarse como "sin acceso", no tumbar el login.
+  Future<String?> rolActual() async {
+    try {
+      final cliente = await _cliente;
+      final rol = await cliente.rpc('mi_rol');
+      return rol is String ? rol : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Crea la cuenta de un psicologo.
+  ///
+  /// El perfil en `usuario` y `psicologo` lo crea un trigger de la base
+  /// (migracion `20261019000013`), no esta funcion. Los datos viajan en
+  /// `raw_user_meta_data` para que el trigger los lea en la misma
+  /// transaccion del alta. Si el trigger falla, tampoco queda la cuenta.
+  Future<ResultadoRegistro> registrarPsicologo({
+    required String nombre,
+    required String correo,
+    required String contrasena,
+    required String titulo,
+    required String colegiatura,
+    required String telefono,
+    String? codigoEmpresa,
+    List<String> enfoques = const <String>[],
+  }) async {
+    final limpio = correo.trim().toLowerCase();
+    final codigo = codigoEmpresa?.trim().toUpperCase();
+
+    try {
+      final cliente = await _cliente;
+      final resp = await cliente.auth.signUp(
+        email: limpio,
+        password: contrasena,
+        data: <String, dynamic>{
+          'rol': 'PSICOLOGO',
+          'nombre': nombre.trim(),
+          'titulo_profesional': titulo.trim(),
+          'numero_colegiatura': colegiatura.trim(),
+          'telefono': telefono.trim(),
+          'enfoques': enfoques,
+          if (codigo != null && codigo.isNotEmpty) 'empresa_codigo': codigo,
+        },
+      );
+
+      if (resp.user == null) {
+        return const ResultadoRegistro.error(
+          'No pudimos crear la cuenta. Intenta de nuevo.',
+        );
+      }
+      return ResultadoRegistro.exito(
+        requiereConfirmacion: resp.session == null,
+      );
+    } on AuthException catch (e) {
+      return _traducirRegistro(e);
+    } on AppConfigException {
+      return const ResultadoRegistro.error(
+        'La app no esta conectada a la base de datos. Falta el archivo .env.',
+      );
+    } catch (_) {
+      return const ResultadoRegistro.error(
+        'No pudimos conectarnos. Revisa tu conexion e intenta de nuevo.',
+      );
+    }
+  }
+
+  /// Traduce el error de Supabase al registrar.
+  ///
+  /// Un fallo del trigger llega como "Database error saving new user". No se
+  /// muestra el texto crudo: se le dice al usuario que revise el codigo de
+  /// empresa, que es la unica validacion de negocio del alta.
+  ResultadoRegistro _traducirRegistro(AuthException e) {
+    final codigo = e.code ?? '';
+    final mensaje = e.message.toLowerCase();
+
+    if (codigo == 'user_already_exists' ||
+        mensaje.contains('already registered') ||
+        mensaje.contains('already been registered')) {
+      return const ResultadoRegistro.error(
+        'Ya existe una cuenta con ese correo. Inicia sesion.',
+      );
+    }
+    if (codigo == 'weak_password' ||
+        mensaje.contains('weak') ||
+        mensaje.contains('leaked') ||
+        mensaje.contains('breached')) {
+      return const ResultadoRegistro.error(
+        'Esa contrasena aparece en listas de filtradas. Usa otra.',
+      );
+    }
+    if (codigo == 'over_email_send_rate_limit' ||
+        mensaje.contains('rate limit')) {
+      return const ResultadoRegistro.error(
+        'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
+      );
+    }
+    if (mensaje.contains('database error')) {
+      return const ResultadoRegistro.error(
+        'No se pudo crear el perfil. Revisa el codigo de empresa.',
+      );
+    }
+    if (_pareceSerRed(mensaje)) {
+      return const ResultadoRegistro.error(
+        'No pudimos conectarnos. Revisa tu conexion e intenta de nuevo.',
+      );
+    }
+    return const ResultadoRegistro.error(
+      'No pudimos crear la cuenta. Intenta de nuevo.',
+    );
+  }
+
   /// Traduce el error de Supabase a algo que una persona entienda.
   ///
   /// El mapeo vive aca y no en el widget porque es logica de negocio, y
@@ -145,7 +305,8 @@ class AuthService {
     );
   }
 
-  bool _pareceSerRed(String mensaje) => mensaje.contains('socket') ||
+  bool _pareceSerRed(String mensaje) =>
+      mensaje.contains('socket') ||
       mensaje.contains('connection') ||
       mensaje.contains('failed to fetch') ||
       mensaje.contains('network') ||
