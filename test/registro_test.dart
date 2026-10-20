@@ -129,7 +129,8 @@ void main() {
     expect(fake.ultimo!.enfoques, isNotEmpty);
     expect(
       find.text(
-        'Cuenta creada. Revisa tu correo para confirmarla y poder entrar.',
+        'Cuenta creada. Revisa tu correo para confirmarla. Después, un '
+        'administrador validará tu colegiatura.',
       ),
       findsOneWidget,
     );

@@ -31,6 +31,10 @@ enum FalloDeLogin {
   /// clinico y solo veia una pantalla vacia.
   rolNoAutorizado,
 
+  /// La cuenta es correcta pero el alta de psicologo todavia no ha sido
+  /// validada. No es lo mismo que no tener acceso: hay que decirlo.
+  pendienteDeValidacion,
+
   /// Cualquier otra cosa, incluida una sesion cerrada a mitad de camino.
   desconocido,
 }
@@ -40,14 +44,22 @@ enum FalloDeLogin {
 /// Un registro puede terminar en tres estados: cuenta creada con sesion,
 /// cuenta creada pendiente de confirmar el correo, o error.
 class ResultadoRegistro {
-  const ResultadoRegistro.exito({required this.requiereConfirmacion})
-    : mensaje = null;
+  const ResultadoRegistro.exito({
+    required this.requiereConfirmacion,
+    this.pendienteDeValidacion = false,
+  }) : mensaje = null;
 
-  const ResultadoRegistro.error(this.mensaje) : requiereConfirmacion = false;
+  const ResultadoRegistro.error(this.mensaje)
+    : requiereConfirmacion = false,
+      pendienteDeValidacion = false;
 
   /// `true` cuando Supabase creo la cuenta pero exige confirmar el correo
   /// antes de abrir sesion.
   final bool requiereConfirmacion;
+
+  /// `true` cuando la cuenta quedo como solicitud de alta y todavia no
+  /// puede entrar al portal de psicologos.
+  final bool pendienteDeValidacion;
 
   /// Texto para mostrar, o `null` si el registro salio bien.
   final String? mensaje;
@@ -141,11 +153,47 @@ class AuthService {
 
     if (await rolActual() == 'PSICOLOGO') return resultado;
 
+    // No es un psicologo, pero puede tener el alta en curso. La diferencia
+    // importa: "no tienes acceso" y "todavia no te validamos" no son el
+    // mismo mensaje.
+    if (await solicitudPendiente()) {
+      await cerrarSesion();
+      return const ResultadoLogin.error(
+        FalloDeLogin.pendienteDeValidacion,
+        'Tu solicitud de alta esta pendiente de validacion. Te avisaremos '
+        'cuando este aprobada.',
+      );
+    }
+
     await cerrarSesion();
     return const ResultadoLogin.error(
       FalloDeLogin.rolNoAutorizado,
       'Esta cuenta no tiene acceso al portal de psicologos.',
     );
+  }
+
+  /// `true` si la cuenta tiene una solicitud de alta de psicologo en curso.
+  ///
+  /// El rol lo concede la base, no el cliente: una cuenta nueva nace como
+  /// `PACIENTE` y se sube a `PSICOLOGO` cuando alguien valida la
+  /// colegiatura. Sin esta comprobacion, un alta en curso se veria como
+  /// "no tienes acceso" y el profesional creeria que fallo el registro.
+  Future<bool> solicitudPendiente() async {
+    try {
+      final cliente = await _cliente;
+      final idUsuario = await cliente.rpc('mi_usuario_id');
+      if (idUsuario is! int) return false;
+
+      final fila = await cliente
+          .from('solicitud_psicologo')
+          .select('id_solicitud')
+          .eq('id_usuario', idUsuario)
+          .eq('estado', 'PENDIENTE')
+          .maybeSingle();
+      return fila != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Rol del usuario con sesion abierta, o `null` si no hay perfil.
@@ -165,10 +213,14 @@ class AuthService {
 
   /// Crea la cuenta de un psicologo.
   ///
-  /// El perfil en `usuario` y `psicologo` lo crea un trigger de la base
-  /// (migracion `20261019000013`), no esta funcion. Los datos viajan en
-  /// `raw_user_meta_data` para que el trigger los lea en la misma
-  /// transaccion del alta. Si el trigger falla, tampoco queda la cuenta.
+  /// El perfil en `usuario` y la solicitud de alta los crea un trigger de la
+  /// base (migraciones `20261019000013` y `20261019000014`), no esta
+  /// funcion. Los datos viajan en `raw_user_meta_data` para que el trigger
+  /// los lea en la misma transaccion del alta. Si el trigger falla, tampoco
+  /// queda la cuenta.
+  ///
+  /// El alta no concede el rol de psicologo: deja una solicitud pendiente.
+  /// La promocion la hace `public.aprobar_solicitud_psicologo()`.
   Future<ResultadoRegistro> registrarPsicologo({
     required String nombre,
     required String correo,
@@ -188,7 +240,10 @@ class AuthService {
         email: limpio,
         password: contrasena,
         data: <String, dynamic>{
-          'rol': 'PSICOLOGO',
+          // `tipo_cuenta` es una PETICION, no una concesion. El rol lo
+          // concede la base: la cuenta nace como PACIENTE y queda como
+          // solicitud pendiente de la validacion de la colegiatura.
+          'tipo_cuenta': 'PSICOLOGO',
           'nombre': nombre.trim(),
           'titulo_profesional': titulo.trim(),
           'numero_colegiatura': colegiatura.trim(),
@@ -205,6 +260,7 @@ class AuthService {
       }
       return ResultadoRegistro.exito(
         requiereConfirmacion: resp.session == null,
+        pendienteDeValidacion: true,
       );
     } on AuthException catch (e) {
       return _traducirRegistro(e);

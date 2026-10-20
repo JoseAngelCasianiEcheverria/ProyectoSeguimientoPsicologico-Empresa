@@ -108,7 +108,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (resultado.requiereConfirmacion) {
       _showNotice(
-        'Cuenta creada. Revisa tu correo para confirmarla y poder entrar.',
+        'Cuenta creada. Revisa tu correo para confirmarla. Después, un '
+        'administrador validará tu colegiatura.',
+      );
+      return;
+    }
+
+    if (resultado.pendienteDeValidacion) {
+      _showNotice(
+        'Solicitud registrada. Un administrador validará tu colegiatura antes '
+        'de que puedas entrar al portal.',
       );
       return;
     }

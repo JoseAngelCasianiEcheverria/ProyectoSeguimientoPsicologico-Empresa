@@ -14,13 +14,16 @@ import 'package:mindjora_clinica/repositories/auth_service.dart';
 /// Antes de esto, `_submit` comprobaba que los campos no estuvieran vacios y
 /// navegaba. Cualquier correo con cualquier contrasena pasaba.
 class FakeAuth extends AuthService {
-  FakeAuth(this.futuro, {this.rol = 'PSICOLOGO'});
+  FakeAuth(this.futuro, {this.rol = 'PSICOLOGO', this.solicitud = false});
 
   /// Lo que va a devolver el proximo intento.
   final Future<ResultadoLogin> futuro;
 
   /// Rol que devolveria `mi_rol()` en la base.
   final String? rol;
+
+  /// Si hay una solicitud de alta de psicologo en curso.
+  final bool solicitud;
 
   /// Emails con los que se llamo, en orden.
   final List<String> correos = <String>[];
@@ -37,6 +40,9 @@ class FakeAuth extends AuthService {
 
   @override
   Future<String?> rolActual() async => rol;
+
+  @override
+  Future<bool> solicitudPendiente() async => solicitud;
 
   @override
   Future<void> cerrarSesion() async {
@@ -236,6 +242,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(fake.cierres, 1);
+  });
+
+  testWidgets('un alta en curso no se confunde con un acceso denegado', (
+    tester,
+  ) async {
+    // La cuenta es correcta, pero el rol lo concede la base: mientras no se
+    // valide la colegiatura, la cuenta es de paciente con una solicitud
+    // abierta. El mensaje tiene que decir eso, no "no tienes acceso".
+    final fake = FakeAuth(
+      Future.value(const ResultadoLogin.ok()),
+      rol: 'PACIENTE',
+      solicitud: true,
+    );
+
+    await entrar(tester, fake);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Acceder al Consultorio'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsNothing);
+    expect(find.textContaining('pendiente de validacion'), findsOneWidget);
     expect(fake.cierres, 1);
   });
 
