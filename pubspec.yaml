@@ -82,3 +82,17 @@ flutter:
           weight: 400
         - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
+
+    # Roboto es la fuente de reserva del motor de Flutter. Sin declararla
+    # aqui, la web la descarga de fonts.gstatic.com en cada carga: una
+    # peticion a un tercero que además filtra la IP de quien usa la app.
+    # Los archivos vienen del SDK de Flutter con licencia Apache 2.0, en
+    # assets/fonts/Apache-roboto.txt.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-Bold.ttf
+          weight: 700

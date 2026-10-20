@@ -18,7 +18,7 @@ arranca y muestra el aviso "La app no esta conectada a la base de datos".
 
 ```sh
 flutter pub get
-flutter run -d chrome --dart-define-from-file=.env
+flutter run -d chrome --no-web-resources-cdn --dart-define-from-file=.env
 flutter run -d <device-id> --dart-define-from-file=.env
 ```
 
@@ -28,10 +28,16 @@ La primera vez, crea el archivo local a partir de la plantilla:
 cp .env.example .env
 ```
 
+> **El flag `--no-web-resources-cdn` no es opcional en web.** Sin el, el motor
+> descarga CanvasKit de `gstatic.com` y la fuente de reserva de
+> `fonts.gstatic.com`. La politica de seguridad de contenido no lo permite
+> (es una peticion a Google en cada carga, que ademas filtra la IP de quien
+> usa la app), y el motor se queda sin arrancar: pantalla en blanco.
+
 ## Compilar
 
 ```sh
-flutter build web --dart-define-from-file=.env
+flutter build web --no-web-resources-cdn --dart-define-from-file=.env
 flutter build apk --dart-define-from-file=.env
 flutter build ios --dart-define-from-file=.env
 ```
@@ -82,6 +88,11 @@ El SDK de Supabase en web se carga desde el CDN con la **version fijada y con
 SRI**. Al subir el SDK hay que actualizar las dos cosas: la version en el
 `script` y el hash `integrity` (es el SHA-384 del archivo exacto que se
 descarga).
+
+Las fuentes van en el paquete: Literata, Inter y **Roboto** (esta ultima es
+la de reserva del motor; los archivos vienen del SDK de Flutter con licencia
+Apache 2.0, en `assets/fonts/Apache-roboto.txt`). Con ellas, la app no hace
+ninguna peticion a Google ni a ningun otro tercero.
 
 ### Sesion
 

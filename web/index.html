@@ -28,10 +28,13 @@
     riesgo real esta en el script de terceros que se carga abajo.
 
     Lo que permite cada origen:
-      script-src  la app, el script de Supabase (con SRI) y CanvasKit, que
-                  Flutter descarga de gstatic.
+      script-src  la app y el script de Supabase (con SRI). CanvasKit ya no
+                  aparece porque se sirve desde el propio origen: hay que
+                  compilar con `--no-web-resources-cdn`.
       style-src   Flutter inyecta estilos en linea.
-      connect-src la API, el Auth y el Realtime de Supabase.
+      connect-src la API, el Auth y el Realtime de Supabase. Ni Google ni
+                  ningun otro tercero.
+      font-src    las fuentes van en el paquete: Literata, Inter y Roboto.
       worker-src  el service worker de Flutter se crea desde un blob.
       img-src     los recursos de la app y los de Supabase Storage.
 
@@ -43,7 +46,7 @@
   -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.gstatic.com;
+    script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net;
     style-src 'self' 'unsafe-inline';
     font-src 'self' data:;
     img-src 'self' data: blob: https://*.supabase.co;
