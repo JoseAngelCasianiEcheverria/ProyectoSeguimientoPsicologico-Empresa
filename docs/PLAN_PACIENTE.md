@@ -4,52 +4,56 @@ Documento para el equipo del portal del paciente. El portal del psicologo y el
 del paciente son **dos apps distintas en el mismo repositorio**, y las dos
 hablan con **la misma base de datos de Supabase**.
 
-Estado al 2026-10-20. Rama base: `frontend` (commit `6bd0980`).
+Estado al 2026-10-20. Rama base: `frontend` (commit `db8e4cc`).
 
 ---
 
 ## 0. Como trabajar desde hoy
 
-El portal del paciente ya esta dentro de `frontend`: sus pantallas estan en
-`lib/paciente_*.dart` con su entry point `lib/main_paciente.dart`. **No hay
-nada que integrar todavia y no se va a fusionar nada hasta que cada parte este
-terminada.** El merge de los dos portales lo hace el dueno de `frontend` al
-final.
+La rama de trabajo **ya esta creada y publicada**. En GitHub:
 
-Lo unico que hay que hacer es crear la rama de trabajo desde `frontend`, para
-no arrastrar los borrados que tiene la rama vieja:
+| Rama | Commit | Que es |
+| :--- | :--- | :--- |
+| `origin/frontend-paciente` | `db8e4cc` | La base comun: nucleo compartido, migraciones, diseno, y las pantallas de paciente ya copiadas. |
+| `origin/frontend-paciente-v1` | `0f919f2` | El respaldo de la rama anterior del portal del paciente. **No se borra.** Ahi queda el historial original de las pantallas. |
+
+En la maquina de cada uno:
 
 ```sh
 git fetch origin
-
-# La rama actual se renombra: queda como respaldo, no se borra.
-git branch -m frontend-paciente frontend-paciente-v1
-
-# La rama de trabajo sale de la base comun.
-git checkout -b frontend-paciente origin/frontend
+git checkout frontend-paciente
+git reset --hard origin/frontend-paciente
 ```
+
+> `git reset --hard` descarta lo que este sin commitear. Si hay algo sin guardar,
+> commitearlo o guardarlo antes de ejecutar eso.
 
 Comprobar que quedo bien:
 
 ```sh
-git branch --show-current   # frontend-paciente
-git log --oneline -1        # 6bd0980 (o el commit mas reciente de frontend)
-ls lib/core lib/repositories supabase/migrations
+git log --oneline -1        # db8e4cc
+ls lib/core lib/repositories supabase/migrations design
 ```
 
-Esos tres directorios tienen que existir. Si no estan, estas en la rama vieja.
+Si `lib/core`, `supabase/migrations` o `design` no existen, estas en la rama
+vieja: el reset no se aplico.
+
+**No se fusiona nada todavia.** Cada parte avanza en su rama y el merge de los
+dos portales lo hace el dueno de `frontend` cuando las dos esten terminadas.
 
 ### Lo que NO se debe hacer
 
 - **No borrar** `supabase/`, `design/`, `docs/`, `test/`, `lib/core/`,
   `lib/theme/`, `lib/repositories/`, `lib/psychologist_*.dart`,
   `lib/models/`, `lib/shared/`, `lib/main.dart` ni `lib/register_screen.dart`.
-  La rama vieja los habia borrado; por eso se crea la rama nueva.
+  La rama vieja los habia borrado; por eso se creo la rama nueva.
 - **No fusionar** `frontend-paciente` en `frontend` hasta que las dos partes
   esten terminadas.
 - **No modificar** `pubspec.yaml` sin avisar: es de todo el proyecto.
 - **No escribir** migraciones propias. Si hace falta un cambio de esquema, se
   pide (ver seccion 6).
+- **No force-pushear** `frontend-paciente` sin avisar. Si hace falta, avisar
+  antes: la rama vieja (`frontend-paciente-v1`) es el respaldo.
 
 ---
 
