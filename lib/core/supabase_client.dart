@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'almacenamiento_sesion.dart';
 import 'app_config.dart';
 
 /// Cliente de Supabase, inicializado una sola vez.
@@ -31,6 +32,12 @@ class AppSupabase {
       // La publishable key concede el rol `anon`. No confia nada por si misma:
       // lo que un usuario puede ver lo deciden las politicas RLS de la base.
       publishableKey: AppConfig.supabasePublishableKey,
+      // La sesion no se guarda en texto plano. Por defecto `supabase_flutter`
+      // la deja en `SharedPreferences`, que en Android es un archivo legible.
+      authOptions: FlutterAuthClientOptions(
+        localStorage: AlmacenamientoSeguro(),
+        pkceAsyncStorage: AlmacenamientoSeguroPkce(),
+      ),
     );
 
     _client = Supabase.instance.client;

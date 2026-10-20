@@ -64,7 +64,7 @@ void main() {
 
   Future<void> llenar(
     WidgetTester tester, {
-    String confirmacion = 'clave-segura',
+    String confirmacion = 'ClaveSegura2026',
   }) async {
     await tester.enterText(find.byKey(const Key('campoNombre')), 'Ana Perez');
     await tester.enterText(find.byKey(const Key('campoTitulo')), 'Psicologa');
@@ -79,7 +79,7 @@ void main() {
     );
     await tester.enterText(
       find.byKey(const Key('registerPasswordField')),
-      'clave-segura',
+      'ClaveSegura2026',
     );
     await tester.enterText(
       find.byKey(const Key('registerConfirmField')),
@@ -105,7 +105,7 @@ void main() {
       const ResultadoRegistro.exito(requiereConfirmacion: true),
     );
     await abrir(tester, fake);
-    await llenar(tester, confirmacion: 'otra-clave');
+    await llenar(tester, confirmacion: 'OtraClave2026');
     await enviar(tester);
 
     expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);

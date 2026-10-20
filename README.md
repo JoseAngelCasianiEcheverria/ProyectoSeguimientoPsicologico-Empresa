@@ -41,11 +41,66 @@ Cambiar la clave de Supabase exige recompilar: no basta con recargar.
 `flutter build ios` requiere macOS y Xcode. El proyecto no incluye targets de
 escritorio.
 
+## Publicar
+
+### Firma de la app de Android
+
+La build de release **no se puede publicar** con la clave de depuracion: esa
+clave es publica en el repositorio de Flutter, asi que cualquiera podria
+firmar una version de la app que parece nuestra.
+
+Para publicar, se genera la clave (una sola vez) y se crea
+`android/key.properties`, que **no** se versiona:
+
+```sh
+keytool -genkey -v -keystore ~/mindjora-release.jks \
+        -keyalg RSA -keysize 2048 -validity 10000 -alias mindjora
+```
+
+```properties
+storePassword=<contrasena del almacen>
+keyPassword=<contrasena de la clave>
+keyAlias=mindjora
+storeFile=/ruta/absoluta/a/mindjora-release.jks
+```
+
+Sin ese archivo la build sigue funcionando (para `flutter run --release` en
+desarrollo) pero avisa por consola de que el artefacto no es publicable.
+
+### Web: cabeceras de seguridad
+
+`web/index.html` lleva dentro la politica de seguridad de contenido (CSP), que
+viaja con la app y funciona en cualquier hosting.
+
+`web/_headers` tiene las cabeceras que **solo** puede poner el servidor: HSTS,
+`X-Frame-Options`, `Permissions-Policy` y la CSP completa con
+`frame-ancestors 'none'`. Es el formato de Netlify y Cloudflare Pages; en otro
+hosting hay que traducirlas. En GitHub Pages no se pueden poner cabeceras
+desde el servidor, y lo que no cabe en la etiqueta meta se queda sin cubrir.
+
+El SDK de Supabase en web se carga desde el CDN con la **version fijada y con
+SRI**. Al subir el SDK hay que actualizar las dos cosas: la version en el
+`script` y el hash `integrity` (es el SHA-384 del archivo exacto que se
+descarga).
+
+### Sesion
+
+La sesion se guarda en el almacen seguro del sistema (Keychain en iOS,
+Keystore en Android) con `flutter_secure_storage`. En web se usa el
+almacenamiento del navegador y la proteccion la da la CSP.
+
+## Estado actual
+
+El login autentica contra Supabase Auth de verdad y comprueba el rol: una
+cuenta que no es de psicologo no entra al panel. El panel del psicologo lee
+de la base el perfil, la agenda y las alertas. El registro de psicologo crea
+la cuenta y deja una solicitud pendiente de validacion de la colegiatura: el
+rol lo concede la base, no la app.
+
 Las pantallas de acceso, registro y panel del psicólogo siguen el diseño visual
 de referencia, son adaptables a móvil y web, e incluyen validación local de
 campos. El enlace «Solicitar alta de colegiado» abre el registro profesional.
-Tras validar los campos del login se muestra una agenda de demostración con
-citas ficticias; ese formulario no autentica realmente al profesional. La
-autenticación, recuperación de cuenta, verificación profesional e
-institucional, videollamadas, alertas y sincronización de citas requieren
-conectar servicios antes de habilitar el acceso a datos clínicos.
+
+Pendiente: las alertas, la configuracion de disponibilidad y tarifas siguen
+siendo pantallas estaticas; la ficha clinica y el centro de notificaciones
+todavia no existen.

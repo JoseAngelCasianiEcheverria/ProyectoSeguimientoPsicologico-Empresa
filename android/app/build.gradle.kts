@@ -1,7 +1,31 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Firma de la build de release.
+//
+// La clave se lee de `android/key.properties`, que NO se versiona. Sin ese
+// archivo la build sigue funcionando con la clave de depuracion, porque
+// `flutter run --release` se usa en desarrollo, pero el artefacto NO sirve
+// para publicar: cualquiera que tenga la clave de depuracion (que es publica
+// en el repositorio de Flutter) puede firmar una version de la app que
+// parece nuestra.
+//
+// Para publicar:
+//   keytool -genkey -v -keystore ~/mindjora-release.jks \
+//           -keyalg RSA -keysize 2048 -validity 10000 -alias mindjora
+//   y un `android/key.properties` con storeFile, storePassword, keyAlias y
+//   keyPassword.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hayFirmaDeRelease = keystorePropertiesFile.exists()
+if (hayFirmaDeRelease) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -29,11 +53,28 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hayFirmaDeRelease) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hayFirmaDeRelease) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "ATENCION: no hay android/key.properties. La build de release se firma " +
+                        "con la clave de depuracion. Ese APK no se puede publicar."
+                )
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

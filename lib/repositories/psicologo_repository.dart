@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
@@ -236,7 +237,15 @@ class PsicologoRepository implements PsicologoDataSource {
         esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
       );
     } catch (e) {
-      throw RepositoryException('Fallo inesperado al leer los datos: $e');
+      // El detalle va al log de depuracion, no a la pantalla: el mensaje
+      // crudo puede traer fragmentos de SQL y nombres de columna, y eso no
+      // se le muestra a quien esta usando la app.
+      if (kDebugMode) {
+        debugPrint('[Mindjora] Fallo inesperado al leer los datos: $e');
+      }
+      throw const RepositoryException(
+        'No se pudieron leer los datos. Intenta de nuevo.',
+      );
     }
   }
 }

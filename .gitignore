@@ -60,3 +60,12 @@ env/
 .env
 .env.*
 !.env.example
+
+# Firma de la build de release de Android.
+#
+# La clave privada no puede estar en el repositorio: con ella se puede
+# firmar una version de la app que parece nuestra. `key.properties` y los
+# archivos `.jks` / `.keystore` quedan fuera.
+key.properties
+*.jks
+*.keystore

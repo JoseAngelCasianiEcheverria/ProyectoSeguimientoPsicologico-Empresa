@@ -253,9 +253,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _licenseController,
             hint: 'CPsP-94812',
             icon: Icons.verified_user_outlined,
-            validator: _requiredValidator(
-              'Ingresa tu número de colegiatura o licencia.',
-            ),
+            validator: (value) {
+              final texto = (value ?? '').trim();
+              if (texto.isEmpty) {
+                return 'Ingresa tu número de colegiatura o licencia.';
+              }
+              // Formatos reales: "CPsP-94812", "R-1234", "TPS 5543".
+              if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9 .\-]{2,19}$').hasMatch(texto)) {
+                return 'La colegiatura solo admite letras, numeros y guiones.';
+              }
+              return null;
+            },
           ),
           _infoMessage(
             icon: Icons.info_outline_rounded,
@@ -289,7 +297,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             validator: (value) {
-              if ((value?.trim() ?? '').length < 7) {
+              final texto = (value ?? '').trim();
+              final digitos = texto.replaceAll(RegExp(r'[^0-9]'), '');
+              if (digitos.length < 7 || digitos.length > 15) {
                 return 'Ingresa un teléfono de contacto válido.';
               }
               return null;
@@ -316,8 +326,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
             icon: Icons.lock_outline_rounded,
             obscureText: true,
             validator: (value) {
-              if ((value ?? '').length < 8) {
+              final clave = value ?? '';
+              if (clave.length < 8) {
                 return 'Usa al menos 8 caracteres.';
+              }
+              // Una clave de solo letras es facil de adivinar. La
+              // comprobacion de contrasenas filtradas la hace Supabase, que
+              // todavia esta sin activar.
+              if (!RegExp(r'[A-Za-z]').hasMatch(clave) ||
+                  !RegExp(r'[0-9]').hasMatch(clave)) {
+                return 'Combina letras y numeros.';
               }
               return null;
             },
