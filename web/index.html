@@ -32,8 +32,11 @@
                   aparece porque se sirve desde el propio origen: hay que
                   compilar con `--no-web-resources-cdn`.
       style-src   Flutter inyecta estilos en linea.
-      connect-src la API, el Auth y el Realtime de Supabase. Ni Google ni
-                  ningun otro tercero.
+      connect-src la API, el Auth y el Realtime de Supabase, y el `blob:` de
+                  la foto elegida: `image_picker` la entrega como URL de objeto
+                  y `readAsBytes` la descarga con fetch. Sin `blob:` aqui, el
+                  selector se abre pero la foto nunca llega ("No se pudo abrir
+                  la galeria"). Ni Google ni ningun otro tercero.
       font-src    las fuentes van en el paquete: Literata, Inter y Roboto.
       worker-src  el service worker de Flutter se crea desde un blob.
       img-src     los recursos de la app y los de Supabase Storage.
@@ -50,7 +53,7 @@
     style-src 'self' 'unsafe-inline';
     font-src 'self' data:;
     img-src 'self' data: blob: https://*.supabase.co;
-    connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+    connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co;
     worker-src 'self' blob:;
     manifest-src 'self';
     object-src 'none';

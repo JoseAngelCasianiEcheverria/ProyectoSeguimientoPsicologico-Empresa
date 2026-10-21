@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/core/enfoques_terapeuticos.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
 
 const _ink = Color(0xFF24313A);
@@ -22,15 +23,7 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const _approaches = [
-    'TCC (Cognitivo-Conductual)',
-    'Humanista / Gestalt',
-    'Sistémica Familiar',
-    'Mindfulness & ACT',
-    'Psicodinámica Breve',
-    'EMDR / Trauma',
-    'Neuropsicología',
-  ];
+  static const _approaches = enfoquesTerapeuticos;
 
   final _formKey = GlobalKey<FormState>();
   late final AuthService _auth = widget.auth ?? AuthService();

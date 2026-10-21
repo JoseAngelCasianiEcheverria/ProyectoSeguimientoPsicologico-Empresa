@@ -375,6 +375,64 @@ class AuthService {
     AppSupabase.reset();
   }
 
+  /// Cambia la contrasena de la cuenta con sesion abierta.
+  ///
+  /// Antes de escribir, se vuelve a autenticar con la contrasena actual: sin
+  /// eso, una sesion abierta en un equipo ajeno podria cambiar la clave sin
+  /// conocer la anterior. Ese segundo login renueva la sesion, que es lo que
+  /// la app quiere de todos modos.
+  ///
+  /// Devuelve `null` si salio bien o el texto para mostrar si fallo. No lanza:
+  /// la pantalla no tiene por que traducir errores de Supabase.
+  Future<String?> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    try {
+      final cliente = await _cliente;
+      final email = cliente.auth.currentUser?.email;
+      if (email == null) {
+        return 'No hay una sesion activa. Vuelve a iniciar sesion.';
+      }
+
+      try {
+        await cliente.auth.signInWithPassword(
+          email: email,
+          password: actual,
+        );
+      } on AuthException catch (e) {
+        if ((e.code ?? '') == 'invalid_credentials' ||
+            e.message.toLowerCase().contains('invalid login')) {
+          return 'La contrasena actual no coincide.';
+        }
+        return 'No pudimos verificar tu contrasena. Intenta de nuevo.';
+      }
+
+      await cliente.auth.updateUser(UserAttributes(password: nueva));
+      return null;
+    } on AuthException catch (e) {
+      final codigo = e.code ?? '';
+      final mensaje = e.message.toLowerCase();
+      if (codigo == 'weak_password' ||
+          mensaje.contains('weak') ||
+          mensaje.contains('leaked') ||
+          mensaje.contains('breached')) {
+        return 'Esa contrasena aparece en listas de filtradas. Usa otra.';
+      }
+      if (codigo == 'same_password') {
+        return 'La contrasena nueva tiene que ser distinta de la actual.';
+      }
+      if (_pareceSerRed(mensaje)) {
+        return 'No pudimos conectarnos. Revisa tu conexion e intenta de nuevo.';
+      }
+      return 'No pudimos cambiar la contrasena. Intenta de nuevo.';
+    } on AppConfigException {
+      return 'La app no esta conectada a la base de datos.';
+    } catch (_) {
+      return 'No pudimos cambiar la contrasena. Intenta de nuevo.';
+    }
+  }
+
   /// Id del usuario con sesion abierta, o `null` si no hay.
   ///
   /// Sin sesion devuelve `null` y no lanza: es el caso normal de una app

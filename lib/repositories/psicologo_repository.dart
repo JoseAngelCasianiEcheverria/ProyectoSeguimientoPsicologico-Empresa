@@ -7,6 +7,7 @@ import '../core/supabase_client.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
 import '../models/perfil_psicologo.dart';
+import '../models/tarea.dart';
 import 'psicologo_data_source.dart';
 
 /// Lecturas de la agenda del psicologo.
@@ -58,6 +59,15 @@ class PsicologoRepository implements PsicologoDataSource {
   /// La RLS de `usuario` deja leer la fila propia, asi que este SELECT
   /// devuelve el nombre del psicologo que esta conectado y nada mas. Esa misma
   /// politica es la que impide ver el nombre de los pacientes.
+  ///
+  /// Las cuatro columnas de la migracion 13 (`titulo_profesional`,
+  /// `numero_colegiatura`, `telefono`, `enfoques`) se piden siempre: la
+  /// pantalla de perfil las edita, y si la migracion no estuviera aplicada el
+  /// error saldria aqui, no en mitad de un formulario.
+  /// Las credenciales profesionales se piden aparte, a `solicitud_psicologo`:
+  /// la migracion 14 las saco de `psicologo` porque esa tabla se lee entera y
+  /// un telefono o una colegiatura ahi quedaban visibles para cualquier
+  /// cuenta autenticada.
   @override
   Future<PerfilPsicologo> perfil(int idPsicologo) async {
     final cliente = await _cliente;
@@ -73,7 +83,7 @@ class PsicologoRepository implements PsicologoDataSource {
           .from('psicologo')
           .select(
             'id_psicologo, es_independiente, tarifa_base, '
-            'usuario!psicologo_id_psicologo_fkey(nombre)',
+            'usuario!psicologo_id_psicologo_fkey(nombre, email)',
           )
           .eq('id_psicologo', idPsicologo)
           .maybeSingle();
@@ -91,7 +101,178 @@ class PsicologoRepository implements PsicologoDataSource {
         'No se encontro el perfil de este psicologo.',
       );
     }
-    return PerfilPsicologo.desdeFila(aFilasPlanas([datos])[0]);
+
+    // La foto es opcional y vive en `usuario.avatar_url` (migracion 16). Se
+    // pide aparte para que el perfil abra igual si la migracion no esta
+    // aplicada: PostgREST responde 42703 y aqui se absorbe.
+    String? fotoUrl;
+    try {
+      final fila = await cliente
+          .from('usuario')
+          .select('avatar_url')
+          .eq('id_usuario', idPsicologo)
+          .maybeSingle();
+      fotoUrl = _urlFoto(cliente, fila?['avatar_url'] as String?);
+    } catch (_) {
+      fotoUrl = null;
+    }
+
+    // La ficha es opcional: las cuentas creadas antes de la migracion 14 no
+    // tienen fila. Que falte no puede tumbar el perfil, asi que el error se
+    // absorbe y la pantalla muestra la seccion vacia.
+    Map<String, dynamic>? solicitud;
+    try {
+      solicitud = await cliente
+          .from('solicitud_psicologo')
+          .select(
+            'titulo_profesional, numero_colegiatura, telefono, enfoques, estado',
+          )
+          .eq('id_usuario', idPsicologo)
+          .maybeSingle();
+    } catch (_) {
+      solicitud = null;
+    }
+
+    return PerfilPsicologo.desdeFila(
+      aFilasPlanas([datos])[0],
+      solicitud: solicitud,
+      fotoUrl: fotoUrl,
+    );
+  }
+
+  /// Arma la URL publica de una foto guardada como ruta.
+  ///
+  /// Una fila antigua podria tener la URL completa; se respeta tal cual.
+  static String? _urlFoto(SupabaseClient cliente, String? ruta) {
+    final limpia = ruta?.trim() ?? '';
+    if (limpia.isEmpty) return null;
+    if (limpia.startsWith('http')) return limpia;
+    return cliente.storage.from('avatares').getPublicUrl(limpia);
+  }
+
+  /// Sube la foto a Storage y la deja como avatar de la cuenta.
+  ///
+  /// La ruta lleva sello de tiempo (`{uid}/avatar-<ms>.<ext>`) en vez de un
+  /// nombre fijo: el bucket es publico y se sirve con cache larga, asi que
+  /// reutilizar el nombre dejaria la foto vieja en la cache del navegador.
+  @override
+  Future<String> actualizarAvatar(
+    int idPsicologo, {
+    required List<int> bytes,
+    required String extension,
+  }) async {
+    final cliente = await _cliente;
+    final authId = cliente.auth.currentUser?.id;
+    if (authId == null) {
+      throw const RepositoryException('Inicia sesion para cambiar la foto.');
+    }
+
+    // Ruta anterior: se borra despues de que la nueva quede guardada.
+    String? anterior;
+    try {
+      final fila = await cliente
+          .from('usuario')
+          .select('avatar_url')
+          .eq('id_usuario', idPsicologo)
+          .maybeSingle();
+      anterior = (fila?['avatar_url'] as String?)?.trim();
+    } catch (_) {
+      anterior = null;
+    }
+
+    final ruta = '$authId/avatar-${DateTime.now().millisecondsSinceEpoch}'
+        '.$extension';
+    final storage = cliente.storage.from('avatares');
+
+    try {
+      await storage.uploadBinary(
+        ruta,
+        Uint8List.fromList(bytes),
+        fileOptions: FileOptions(
+          contentType: 'image/$extension',
+          cacheControl: '31536000',
+        ),
+      );
+    } on StorageException catch (e) {
+      // 404 = bucket inexistente: falta la migracion 16.
+      if (e.statusCode == '404') {
+        throw const RepositoryException(
+          'Falta preparar el almacenamiento de fotos (migracion 16).',
+        );
+      }
+      throw RepositoryException(
+        'No se pudo subir la foto (${e.statusCode ?? 'sin codigo'}).',
+        esRed: e.statusCode == '408' || e.statusCode == '504',
+      );
+    }
+
+    try {
+      final filas = await cliente
+          .from('usuario')
+          .update(<String, dynamic>{'avatar_url': ruta})
+          .eq('id_usuario', idPsicologo)
+          .select('id_usuario');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo guardar la foto: la cuenta no tiene permiso sobre esa '
+          'fila.',
+        );
+      }
+    } on PostgrestException catch (e) {
+      if (e.code == '42703') {
+        throw const RepositoryException(
+          'Falta la columna de la foto (migracion 16).',
+        );
+      }
+      throw RepositoryException(
+        'No se pudo guardar la foto (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+
+    if (anterior != null &&
+        anterior.isNotEmpty &&
+        !anterior.startsWith('http')) {
+      // Si el borrado falla queda un archivo huerfano; no es motivo para
+      // decirle a la persona que su foto no se guardo.
+      try {
+        await storage.remove(<String>[anterior]);
+      } catch (_) {}
+    }
+
+    return storage.getPublicUrl(ruta);
+  }
+
+  /// Guarda el nombre visible del psicologo.
+  ///
+  /// Un solo UPDATE sobre `usuario`. Las credenciales no se tocan aqui: la
+  /// politica `solicitud_update` deja ese UPDATE solo al administrador, que es
+  /// justamente lo que convierte la colegiatura en un dato verificado.
+  @override
+  Future<void> actualizarNombre(int idPsicologo, String nombre) async {
+    final cliente = await _cliente;
+    try {
+      // `select` despues del update: si la RLS no deja tocar la fila,
+      // PostgREST responde 200 con cero filas y sin error.
+      final filas = await cliente
+          .from('usuario')
+          .update(<String, dynamic>{'nombre': nombre.trim()})
+          .eq('id_usuario', idPsicologo)
+          .select('id_usuario');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo guardar tu nombre: la cuenta no tiene permiso sobre esa '
+          'fila.',
+        );
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo guardar el perfil (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
   }
 
   /// Agenda de un psicologo, de la mas antigua a la mas reciente.
@@ -181,20 +362,72 @@ class PsicologoRepository implements PsicologoDataSource {
     return aFilasPlanas(datos).map(Alerta.desdeFila).toList(growable: false);
   }
 
-  /// Alertas ordenadas por gravedad: primero las criticas.
-  ///
-  /// La consulta ordena por fecha; el tablero necesita orden por severidad. Es
-  /// una reordenacion en memoria a proposito: `severidad` es un enum de la
-  /// base, y ordenar por el texto daria 'ALTA' antes que 'CRITICA'.
-  Future<List<Alerta>> alertasPorGravedad(int idPsicologo) async {
-    final lista = await alertas(idPsicologo);
-    lista.sort((a, b) {
-      final porSeveridad = b.severidad.indice.compareTo(a.severidad.indice);
-      if (porSeveridad != 0) return porSeveridad;
-      return b.fechaAlerta.compareTo(a.fechaAlerta);
-    });
-    return lista;
+  @override
+  Future<void> cambiarEstadoAlerta(int idAlerta, EstadoAlerta estado) async {
+    final cliente = await _cliente;
+    try {
+      // `select` despues del update: si la RLS no deja tocar esa alerta,
+      // PostgREST responde 200 con cero filas y sin error. Sin esto, la app
+      // direia "atendida" y la alerta seguiria abierta.
+      final filas = await cliente
+          .from('alerta')
+          .update({'estado': estado.valorBase})
+          .eq('id_alerta', idAlerta)
+          .select('id_alerta');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo actualizar la alerta.',
+        );
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo actualizar la alerta (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
   }
+
+  /// Registros de animo de los pacientes del psicologo, de los ultimos
+  /// [dias] dias.
+  ///
+  /// No se filtra por paciente a proposito: la politica `seguimiento_select`
+  /// ya deja ver solo los registros de quien tiene cita con el psicologo, y
+  /// un filtro en la consulta solo anadiria un segundo sitio donde la regla
+  /// se pueda equivocar.
+  @override
+  Future<List<SeguimientoDiario>> seguimientoDePacientes({int dias = 7}) async {
+    final cliente = await _cliente;
+    final desde = _soloFecha(
+      DateTime.now().subtract(Duration(days: dias - 1)),
+    );
+
+    final datos = await _enviar(() => cliente
+        .from('seguimiento_diario')
+        .select(
+          'id_registro, id_paciente, fecha, nivel_animo, es_critico, comentarios',
+        )
+        .gte('fecha', desde)
+        .order('fecha', ascending: true));
+
+    return datos.map(SeguimientoDiario.desdeFila).toList(growable: false);
+  }
+
+  @override
+  Future<List<TareaRecomendada>> tareas(int idPsicologo) async {
+    final cliente = await _cliente;
+    final datos = await _enviar(() => cliente
+        .from('tarea_recomendada')
+        .select(
+          'id_paciente, id_psicologo, descripcion, fecha_asignacion, completada',
+        )
+        .eq('id_psicologo', idPsicologo)
+        .order('fecha_asignacion', ascending: false));
+
+    return datos.map(TareaRecomendada.desdeFila).toList(growable: false);
+  }
+
 
   /// Historico de animo de un paciente para la grafica.
   ///

@@ -1,6 +1,7 @@
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/perfil_psicologo.dart';
+import 'package:mindjora_clinica/models/tarea.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
 /// Fuente de datos falsa para los tests de la pantalla del psicologo.
@@ -16,18 +17,29 @@ class FakePsicologoData implements PsicologoDataSource {
     List<Cita>? citas,
     List<Alerta>? alertas_,
     PerfilPsicologo? perfil,
+    List<SeguimientoDiario>? seguimiento,
+    List<TareaRecomendada>? tareas,
     this.idPsicologoRespuesta = 19,
     this.fallaAlCargar = false,
     this.fallaSoloElPerfil = false,
+    this.errorAlGuardar,
     this.duracionCarga = Duration.zero,
   })  : citas = citas ?? _citasPorDefecto(),
         alertasDe = alertas_ ?? _alertasPorDefecto(),
-        perfil_ = perfil ?? _perfilPorDefecto();
+        perfil_ = perfil ?? _perfilPorDefecto(),
+        seguimientoDe = seguimiento ?? _seguimientoPorDefecto(),
+        tareasDe = tareas ?? _tareasPorDefecto();
 
   static const int idPsicologoDemo = 19;
 
   List<Cita> citas;
   List<Alerta> alertasDe;
+
+  /// Registros diarios de animo que devuelve [seguimientoDePacientes].
+  List<SeguimientoDiario> seguimientoDe;
+
+  /// Tareas terapeuticas que devuelve [tareas].
+  List<TareaRecomendada> tareasDe;
 
   /// Perfil que devuelve [perfil]. Se puede pasar otro para comprobar que el
   /// encabezado usa datos externos y no el nombre que esta escrito en el
@@ -42,6 +54,17 @@ class FakePsicologoData implements PsicologoDataSource {
 
   /// Si es `true`, toda consulta lanza. Sirve para probar el estado de error.
   final bool fallaAlCargar;
+
+  /// Mensaje que lanza [actualizarNombre]. Sirve para probar el error de
+  /// guardado (por ejemplo, una cuenta sin permiso sobre su fila).
+  final String? errorAlGuardar;
+
+  /// Ultimo nombre que recibio [actualizarNombre]. El test comprueba que lo
+  /// que se guardo es lo que se escribio en el formulario.
+  String? nombreGuardado;
+
+  /// Ultima foto que recibio [actualizarAvatar].
+  ({int largo, String extension, String url})? avatarSubido;
 
   /// Retardo artificial antes de responder.
   ///
@@ -90,6 +113,73 @@ class FakePsicologoData implements PsicologoDataSource {
     if (fallaAlCargar) throw Exception('sin red');
     if (soloAbiertas) return alertasDe.where((a) => a.abierta).toList();
     return List<Alerta>.of(alertasDe);
+  }
+
+  @override
+  Future<void> cambiarEstadoAlerta(int idAlerta, EstadoAlerta estado) async {
+    llamadas.add('cambiarEstadoAlerta($idAlerta, ${estado.valorBase})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    // Se aplica de verdad: si no, la pantalla recargaria y la alerta seguiria
+    // abierta, y el test no notaria la diferencia.
+    final indice = alertasDe.indexWhere((a) => a.id == idAlerta);
+    if (indice < 0) throw Exception('no existe la alerta $idAlerta');
+    final alerta = alertasDe[indice];
+    alertasDe[indice] = Alerta(
+      id: alerta.id,
+      idPaciente: alerta.idPaciente,
+      idPsicologo: alerta.idPsicologo,
+      tipo: alerta.tipo,
+      severidad: alerta.severidad,
+      estado: estado,
+      motivo: alerta.motivo,
+      fechaAlerta: alerta.fechaAlerta,
+      nombrePaciente: alerta.nombrePaciente,
+    );
+  }
+
+  @override
+  Future<void> actualizarNombre(int idPsicologo, String nombre) async {
+    llamadas.add('actualizarNombre($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    nombreGuardado = nombre;
+    // Se aplica de verdad: la pantalla descarta los cambios contra el perfil
+    // cargado, y si el fake no cambia, el test no lo nota.
+    perfil_ = perfil_.copyWith(nombre: nombre);
+  }
+
+  @override
+  Future<String> actualizarAvatar(
+    int idPsicologo, {
+    required List<int> bytes,
+    required String extension,
+  }) async {
+    llamadas.add('actualizarAvatar($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    final url = 'https://cdn.test/avatares/avatar-nuevo.$extension';
+    avatarSubido = (largo: bytes.length, extension: extension, url: url);
+    perfil_ = perfil_.copyWith(fotoUrl: url);
+    return url;
+  }
+
+  @override
+  Future<List<SeguimientoDiario>> seguimientoDePacientes({int dias = 7}) async {
+    llamadas.add('seguimientoDePacientes($dias)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    return List<SeguimientoDiario>.of(seguimientoDe);
+  }
+
+  @override
+  Future<List<TareaRecomendada>> tareas(int idPsicologo) async {
+    llamadas.add('tareas($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    return List<TareaRecomendada>.of(tareasDe);
   }
 
   /// Mismo reparto que la base sembrada: cuatro citas y la inmediata es una
@@ -148,15 +238,86 @@ class FakePsicologoData implements PsicologoDataSource {
     ];
   }
 
+  /// Registro diario de animo de los tres pacientes de la siembra.
+  ///
+  /// Karen (id 20) registro 5 de los ultimos 7 dias, Jaider (21) 2, Oscar
+  /// (22) los 7. Con eso se pueden comprobar los tres casos de la adherencia:
+  /// alta, media y completa.
+  static List<SeguimientoDiario> _seguimientoPorDefecto() {
+    final hoy = DateTime.now();
+    DateTime hace(int dias) => DateTime(
+          hoy.year,
+          hoy.month,
+          hoy.day,
+        ).subtract(Duration(days: dias));
+
+    final registros = <SeguimientoDiario>[];
+    void agregar(int idPaciente, int diasAtras, int nivel) {
+      registros.add(SeguimientoDiario(
+        id: registros.length + 1,
+        idPaciente: idPaciente,
+        fecha: hace(diasAtras),
+        nivelAnimo: nivel,
+        comentarios: 'Registro de prueba',
+      ));
+    }
+
+    // Karen: 5 dias de 7.
+    agregar(20, 0, 64);
+    agregar(20, 1, 65);
+    agregar(20, 2, 70);
+    agregar(20, 4, 66);
+    agregar(20, 6, 70);
+    // Jaider: 2 dias de 7, y hoy no registro (2 dias sin registro).
+    agregar(21, 1, 18);
+    agregar(21, 2, 15);
+    // Oscar: 7 de 7.
+    for (var dias = 0; dias < 7; dias++) {
+      agregar(22, dias, 72);
+    }
+    return registros;
+  }
+
+  /// Tareas: Karen tiene una pendiente, Jaider otra, Oscar ninguna.
+  static List<TareaRecomendada> _tareasPorDefecto() {
+    final ahora = DateTime.now();
+    return <TareaRecomendada>[
+      TareaRecomendada(
+        idPaciente: 20,
+        idPsicologo: idPsicologoDemo,
+        descripcion: 'Registro de animo de la sesion',
+        fechaAsignacion: ahora.subtract(const Duration(days: 1)),
+        completada: false,
+      ),
+      TareaRecomendada(
+        idPaciente: 21,
+        idPsicologo: idPsicologoDemo,
+        descripcion: 'Completar ficha de admision',
+        fechaAsignacion: ahora.subtract(const Duration(days: 2)),
+        completada: false,
+      ),
+    ];
+  }
+
   /// Perfil de la psicologa del repo sembrado.
   ///
   /// `es_independiente` en `true` y `tarifa_base` en 180000 son los valores
-  /// reales de la fila 19.
+  /// reales de la fila 19. Las credenciales simulan una solicitud APROBADA:
+  /// en la base viven en `solicitud_psicologo`, no en `psicologo`.
   static PerfilPsicologo _perfilPorDefecto() => const PerfilPsicologo(
         id: idPsicologoDemo,
         nombre: 'Yani Casiani',
         esIndependiente: true,
         tarifaBase: 180000,
+        email: 'yani.casiani@mindjora.demo',
+        estadoSolicitud: 'APROBADA',
+        tituloProfesional: 'Psicóloga clínica',
+        numeroColegiatura: '8421',
+        telefono: '+57 300 123 4567',
+        enfoques: <String>[
+          'TCC (Cognitivo-Conductual)',
+          'Mindfulness & ACT',
+        ],
       );
 
   /// Las dos alertas que genero el trigger con los datos sembrados: la de

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
 import '../models/perfil_psicologo.dart';
+import '../models/tarea.dart';
 import 'psicologo_repository.dart';
 
 /// Error de la capa de datos, ya traducido a algo mostrable.
@@ -40,6 +41,29 @@ abstract interface class PsicologoDataSource {
   /// Se consulta porque el encabezado antes lo traia escrito en el widget.
   Future<PerfilPsicologo> perfil(int idPsicologo);
 
+  /// Guarda el nombre del psicologo.
+  ///
+  /// Es lo unico de la ficha que la cuenta puede editar: `usuario.nombre`. Las
+  /// credenciales profesionales viven en `solicitud_psicologo`, que solo
+  /// actualiza administracion (`solicitud_update`), y el correo es de Auth.
+  ///
+  /// Lanza [RepositoryException] si la RLS deja el UPDATE en cero filas.
+  Future<void> actualizarNombre(int idPsicologo, String nombre);
+
+  /// Sube una foto nueva, la deja como avatar de la cuenta y devuelve su URL
+  /// publica.
+  ///
+  /// El archivo va al bucket `avatares`, dentro de la carpeta de la cuenta
+  /// (`auth.uid()`), que es lo que exige la politica de Storage. La fila
+  /// guarda la ruta; la URL se arma al leer.
+  ///
+  /// Lanza [RepositoryException] si falta aplicar la migracion 16.
+  Future<String> actualizarAvatar(
+    int idPsicologo, {
+    required List<int> bytes,
+    required String extension,
+  });
+
   /// Citas de la agenda.
   Future<List<Cita>> agenda(
     int idPsicologo, {
@@ -50,6 +74,22 @@ abstract interface class PsicologoDataSource {
 
   /// Alertas clinicas.
   Future<List<Alerta>> alertas(int idPsicologo, {bool soloAbiertas = true});
+
+  /// Cambia el estado de una alerta: `ATENDIDA` o `DESCARTADA`.
+  ///
+  /// Es la unica escritura que hace la app sobre `alerta`. No existe ninguna
+  /// otra: las alertas las crea el trigger de la base y el psicologo no las
+  /// edita, solo las cierra.
+  Future<void> cambiarEstadoAlerta(int idAlerta, EstadoAlerta estado);
+
+  /// Registros diarios de animo de los pacientes del psicologo.
+  ///
+  /// No hace falta filtrar por paciente: la RLS de `seguimiento_diario` solo
+  /// deja ver los registros de quien tiene cita con el psicologo.
+  Future<List<SeguimientoDiario>> seguimientoDePacientes({int dias = 7});
+
+  /// Tareas terapeuticas asignadas por el psicologo.
+  Future<List<TareaRecomendada>> tareas(int idPsicologo);
 }
 
 /// Resuelve que fuente de datos usa la app.

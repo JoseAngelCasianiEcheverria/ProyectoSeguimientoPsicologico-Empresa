@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'core/fechas.dart';
+import 'core/iniciales.dart';
+import 'core/panel_alertas.dart';
+import 'models/alerta.dart';
+import 'models/cita.dart';
+import 'models/tarea.dart';
+import 'repositories/psicologo_data_source.dart';
+
 const _page = Color(0xFFF7F8F5);
 const _ink = Color(0xFF28353E);
 const _muted = Color(0xFF596A74);
@@ -12,6 +20,12 @@ const _amberSoft = Color(0xFFF7F4EC);
 const _red = Color(0xFF984D3C);
 const _redSoft = Color(0xFFF6EFEC);
 
+/// Ventana de analisis: siete dias de registro.
+///
+/// Es la misma que usa el motor de alertas de la base (media de 7 dias), y
+/// la que usa la tira de fechas del Inicio.
+const int _diasVentana = 7;
+
 class PsychologistAlertsScreen extends StatefulWidget {
   const PsychologistAlertsScreen({super.key});
 
@@ -23,17 +37,231 @@ class PsychologistAlertsScreen extends StatefulWidget {
 class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
   int _selectedTab = 0;
 
-  void _showNotice(String message) {
+  bool _cargando = true;
+  String? _error;
+
+  /// Alerta que se esta actualizando. Sus botones quedan deshabilitados
+  /// mientras la base responde, para no mandar dos veces la misma orden.
+  int? _alertaEnProceso;
+
+  List<Alerta> _alertas = const <Alerta>[];
+  List<Cita> _citas = const <Cita>[];
+  List<SeguimientoDiario> _seguimiento = const <SeguimientoDiario>[];
+  List<TareaRecomendada> _tareas = const <TareaRecomendada>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  /// Carga todo lo que la pantalla necesita.
+  ///
+  /// [mostrarCarga] se apaga al recargar despues de una accion: si no, la
+  /// pantalla parpadea a "cargando" cada vez que se atiende una alerta.
+  Future<void> _cargar({bool mostrarCarga = true}) async {
+    if (mostrarCarga) {
+      setState(() {
+        _cargando = true;
+        _error = null;
+      });
+    }
+    try {
+      final fuente = PsicologoData.resolver();
+      final id = await fuente.idPsicologo();
+
+      // Las cuatro consultas van en paralelo: no dependen entre si y en un
+      // movil cuatro esperas seguidas se notan.
+      final alertasFuture = fuente.alertas(id);
+      final citasFuture = fuente.agenda(id);
+      final seguimientoFuture =
+          fuente.seguimientoDePacientes(dias: _diasVentana);
+      final tareasFuture = fuente.tareas(id);
+
+      final alertas = await alertasFuture;
+      final citas = await citasFuture;
+      final seguimiento = await seguimientoFuture;
+      final tareas = await tareasFuture;
+
+      if (!mounted) return;
+      setState(() {
+        _alertas = PanelAlertas.ordenarPorGravedad(alertas);
+        _citas = citas;
+        _seguimiento = seguimiento;
+        _tareas = tareas;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _error = e is RepositoryException
+            ? e.message
+            : 'No se pudieron cargar las alertas.';
+      });
+    }
+  }
+
+  /// Atiende o descarta una alerta.
+  ///
+  /// Son las dos unicas acciones sobre `alerta` que hace la app: las alertas
+  /// las crea el trigger de la base y el psicologo no las edita, las cierra.
+  Future<void> _cambiarEstado(Alerta alerta, EstadoAlerta estado) async {
+    setState(() => _alertaEnProceso = alerta.id);
+    try {
+      await PsicologoData.resolver().cambiarEstadoAlerta(alerta.id, estado);
+      _mostrarAviso(estado == EstadoAlerta.atendida
+          ? 'Alerta marcada como atendida.'
+          : 'Alerta descartada.');
+      await _cargar(mostrarCarga: false);
+    } catch (e) {
+      _mostrarAviso(
+        e is RepositoryException ? e.message : 'No se pudo actualizar la alerta.',
+      );
+    } finally {
+      if (mounted) setState(() => _alertaEnProceso = null);
+    }
+  }
+
+  void _mostrarAviso(String mensaje) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(mensaje),
           behavior: SnackBarBehavior.floating,
           backgroundColor: _ink,
         ),
       );
   }
+
+  // ---------------------------------------------------------------------------
+  // Datos derivados
+  // ---------------------------------------------------------------------------
+
+  /// Citas agrupadas por paciente, de la mas antigua a la mas reciente.
+  Map<int, List<Cita>> get _citasPorPaciente {
+    final mapa = <int, List<Cita>>{};
+    for (final cita in _citas) {
+      mapa.putIfAbsent(cita.idPaciente, () => <Cita>[]).add(cita);
+    }
+    for (final lista in mapa.values) {
+      lista.sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+    }
+    return mapa;
+  }
+
+  /// Ultima cita ya pasada y proxima cita futura de cada paciente.
+  Map<int, _CitasExtremas> get _citasExtremas {
+    final ahora = DateTime.now();
+    final mapa = <int, _CitasExtremas>{};
+    for (final entrada in _citasPorPaciente.entries) {
+      Cita? ultima;
+      Cita? proxima;
+      for (final cita in entrada.value) {
+        if (cita.fechaHora.isBefore(ahora)) {
+          ultima = cita;
+        } else {
+          proxima ??= cita;
+        }
+      }
+      mapa[entrada.key] = _CitasExtremas(ultima, proxima);
+    }
+    return mapa;
+  }
+
+  /// Dias del calendario en los que cada paciente registro su animo.
+  Map<int, Set<DateTime>> get _diasConRegistro {
+    final mapa = <int, Set<DateTime>>{};
+    for (final registro in _seguimiento) {
+      final dia = DateTime(
+        registro.fecha.year,
+        registro.fecha.month,
+        registro.fecha.day,
+      );
+      mapa
+          .putIfAbsent(registro.idPaciente, () => <DateTime>{})
+          .add(dia);
+    }
+    return mapa;
+  }
+
+  /// Tareas abiertas por paciente.
+  Map<int, int> get _tareasPendientes {
+    final mapa = <int, int>{};
+    for (final tarea in _tareas) {
+      if (!tarea.pendiente) continue;
+      mapa[tarea.idPaciente] = (mapa[tarea.idPaciente] ?? 0) + 1;
+    }
+    return mapa;
+  }
+
+  /// Nombre de cada paciente.
+  ///
+  /// Sale de las citas o de las alertas: son las dos unicas consultas que
+  /// traen el nombre del paciente.
+  Map<int, String> get _nombres {
+    final mapa = <int, String>{};
+    for (final cita in _citas) {
+      final nombre = cita.nombrePaciente;
+      if (nombre != null && nombre.isNotEmpty) {
+        mapa[cita.idPaciente] = nombre;
+      }
+    }
+    for (final alerta in _alertas) {
+      final nombre = alerta.nombrePaciente;
+      if (nombre != null && nombre.isNotEmpty) {
+        mapa.putIfAbsent(alerta.idPaciente, () => nombre);
+      }
+    }
+    return mapa;
+  }
+
+  /// Pacientes del panel: los que tienen cita, alerta o registro de animo.
+  Set<int> get _pacientes {
+    final ids = <int>{..._citasPorPaciente.keys};
+    ids.addAll(_alertas.map((a) => a.idPaciente));
+    ids.addAll(_seguimiento.map((s) => s.idPaciente));
+    return ids;
+  }
+
+  /// Alertas abiertas por paciente.
+  Map<int, List<Alerta>> get _alertasPorPaciente {
+    final mapa = <int, List<Alerta>>{};
+    for (final alerta in _alertas) {
+      mapa.putIfAbsent(alerta.idPaciente, () => <Alerta>[]).add(alerta);
+    }
+    return mapa;
+  }
+
+  /// Porcentaje de pacientes que registraron cada uno de los ultimos 7 dias.
+  List<int> get _registroPorDia {
+    final hoy = DateTime.now();
+    final dias = List<DateTime>.generate(
+      _diasVentana,
+      (i) => DateTime(hoy.year, hoy.month, hoy.day)
+          .subtract(Duration(days: _diasVentana - 1 - i)),
+    );
+    final conteo = <DateTime, int>{};
+    for (final registro in _seguimiento) {
+      final dia = DateTime(
+        registro.fecha.year,
+        registro.fecha.month,
+        registro.fecha.day,
+      );
+      conteo[dia] = (conteo[dia] ?? 0) + 1;
+    }
+    final total = _pacientes.length;
+    if (total == 0) return List<int>.filled(_diasVentana, 0);
+    return dias
+        .map((dia) => ((conteo[dia] ?? 0) * 100 / total).round())
+        .toList(growable: false);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Vista
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -66,15 +294,13 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   _buildTabs(),
                   const SizedBox(height: 16),
                   if (_selectedTab == 0) ...[
-                    _buildCriticalAlerts(),
-                    const SizedBox(height: 20),
-                    _buildGlobalTrends(),
-                    const SizedBox(height: 14),
-                    _buildSafetyProtocol(),
+                    _buildAlertas(),
+                    const SizedBox(height: 16),
+                    _buildNotaMotor(),
                   ] else if (_selectedTab == 1)
-                    _buildFollowUp()
+                    _buildSeguimiento()
                   else
-                    _buildMetrics(),
+                    _buildMetricas(),
                 ],
               ),
             ),
@@ -136,7 +362,11 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       ),
       child: Row(
         children: [
-          _tabButton(label: 'Alertas Críticas', index: 0, badge: '2'),
+          _tabButton(
+            label: 'Alertas',
+            index: 0,
+            badge: _alertas.isEmpty ? null : '${_alertas.length}',
+          ),
           _tabButton(label: 'Seguimiento', index: 1),
           _tabButton(label: 'Métricas', index: 2),
         ],
@@ -209,214 +439,348 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     );
   }
 
-  Widget _buildCriticalAlerts() {
-    return Column(
-      children: [
-        _AlertCard(
-          key: const Key('criticalAlertJaider'),
-          initials: 'JM',
-          patient: 'Jaider Mercado',
-          tag: '-42% ÁNIMO',
-          tagColor: _red,
-          tagBackground: _redSoft,
-          status: 'ALERTA ROJA • PRIORIDAD INMEDIATA',
-          statusColor: _red,
-          severity: _AlertSeverity.red,
-          description: const TextSpan(
-            children: [
-              TextSpan(text: 'Caída de ánimo abrupta del '),
-              TextSpan(
-                text: '42% en 72 horas',
-                style: TextStyle(color: _red, fontWeight: FontWeight.w700),
+  // ---------------------------------------------------------------------------
+  // Tab 0: alertas
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAlertas() {
+    if (_cargando) {
+      return const _EstadoCarga(mensaje: 'Cargando alertas...');
+    }
+    if (_error != null) {
+      return _EstadoError(mensaje: _error!, onReintentar: _cargar);
+    }
+    if (_alertas.isEmpty) {
+      return const _SurfaceCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.verified_outlined, color: _green, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Sin alertas abiertas. Cuando el paciente registre un ánimo bajo tres días seguidos, o una caída del 40% frente a la media de la semana, la alerta aparece aquí.',
+                style: TextStyle(color: _muted, fontSize: 13, height: 1.45),
               ),
-              TextSpan(
-                text: ' con detección de palabras clave críticas (”agotamiento insostenible”, ”no responder”) en check-in nocturno.',
-              ),
-            ],
-          ),
-          footer: const [
-            _FooterInfo(
-              icon: Icons.history_rounded,
-              text: 'Última cita: Hace 6d',
-            ),
-            _FooterInfo(
-              icon: Icons.event_busy_outlined,
-              text: 'Próxima: En 8 días (Demasiado lejana)',
-              color: _red,
             ),
           ],
-          primaryAction: 'Adelantar Cita / Slot Prioritario',
-          primaryIcon: Icons.event_available_outlined,
-          secondaryAction: 'Contactar',
-          secondaryIcon: Icons.call_outlined,
-          secondaryColor: _muted,
-          onPrimaryAction: () =>
-              _showNotice('Se ha solicitado priorizar una cita con Jaider.'),
-          onSecondaryAction: () =>
-              _showNotice('Iniciando contacto seguro con Jaider Mercado.'),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final alerta in _alertas) ...[
+          _tarjetaAlerta(alerta),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  Widget _tarjetaAlerta(Alerta alerta) {
+    final nombre = alerta.nombrePaciente ?? 'Paciente';
+    final urgente = alerta.severidad.esUrgente;
+    final procesando = _alertaEnProceso == alerta.id;
+
+    return _AlertCard(
+      key: Key('alerta-${alerta.id}'),
+      initials: iniciales(nombre),
+      patient: nombre,
+      tag: _etiquetaTipo(alerta.tipo),
+      tagColor: urgente ? _red : _amber,
+      tagBackground: urgente ? _redSoft : _amberSoft,
+      status: _etiquetaSeveridad(alerta.severidad),
+      statusColor: urgente ? _red : _amber,
+      severity: urgente ? _AlertSeverity.red : _AlertSeverity.amber,
+      description: alerta.motivo,
+      footer: _pieDeAlerta(alerta),
+      primaryAction: 'Marcar atendida',
+      primaryIcon: Icons.check_rounded,
+      primaryColor: _green,
+      primaryBackground: _greenSoft,
+      secondaryAction: 'Descartar',
+      secondaryIcon: Icons.close_rounded,
+      secondaryColor: _muted,
+      onPrimaryAction:
+          procesando ? null : () => _cambiarEstado(alerta, EstadoAlerta.atendida),
+      onSecondaryAction:
+          procesando ? null : () => _cambiarEstado(alerta, EstadoAlerta.descartada),
+    );
+  }
+
+  /// Datos de la cita anterior y la siguiente del paciente.
+  List<_FooterInfo> _pieDeAlerta(Alerta alerta) {
+    final pie = <_FooterInfo>[
+      _FooterInfo(
+        icon: Icons.history_rounded,
+        text: 'Detectada: ${tiempoRelativo(alerta.fechaAlerta)}',
+      ),
+    ];
+
+    final extremas = _citasExtremas[alerta.idPaciente];
+    if (extremas == null) return pie;
+
+    final ultima = extremas.ultima;
+    if (ultima != null) {
+      pie.add(_FooterInfo(
+        icon: Icons.event_busy_outlined,
+        text: 'Última cita: ${tiempoRelativo(ultima.fechaHora)}',
+      ));
+    }
+    final proxima = extremas.proxima;
+    if (proxima != null) {
+      pie.add(_FooterInfo(
+        icon: Icons.event_available_outlined,
+        text: 'Próxima: ${tiempoRelativo(proxima.fechaHora)}',
+      ));
+    } else {
+      pie.add(const _FooterInfo(
+        icon: Icons.event_busy_outlined,
+        text: 'Sin próxima cita agendada',
+        color: _red,
+      ));
+    }
+    return pie;
+  }
+
+  /// Texto corto del tipo de alerta, para la etiqueta de la tarjeta.
+  String _etiquetaTipo(TipoAlerta tipo) => switch (tipo) {
+        TipoAlerta.animoBajoConsecutivo => 'ÁNIMO BAJO',
+        TipoAlerta.caidaSostenida => 'CAÍDA SOSTENIDA',
+      };
+
+  /// Encabezado de la tarjeta, segun la severidad real.
+  String _etiquetaSeveridad(Severidad severidad) => switch (severidad.valorBase) {
+        'CRITICA' => 'ALERTA ROJA • CRÍTICA',
+        'ALTA' => 'ALERTA ROJA • PRIORIDAD INMEDIATA',
+        'MEDIA' => 'ALERTA ÁMBAR • PRIORIDAD MODERADA',
+        _ => 'ALERTA ÁMBAR • PRIORIDAD BAJA',
+      };
+
+  /// Explica de donde salen las alertas.
+  ///
+  /// Antes este bloque prometia un pre-aviso a un equipo de guardia que no
+  /// existe en el sistema. Ahora dice la verdad: las reglas son las del motor
+  /// de la base.
+  Widget _buildNotaMotor() {
+    return Container(
+      key: const Key('clinicalSafetyProtocol'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F2EE),
+        border: Border.all(color: _line),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.verified_user_outlined, color: _green, size: 17),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Cómo se generan estas alertas',
+                  style: TextStyle(
+                    color: _ink,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            'El motor de la base revisa el registro de ánimo del paciente cada noche. Abre una alerta cuando hay tres días seguidos por debajo de 20, o cuando el ánimo cae un 40% frente a la media de los siete días anteriores. Cada alerta queda asignada al profesional con la cita más reciente de ese paciente.',
+            style: TextStyle(color: _muted, fontSize: 12, height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: seguimiento
+  // ---------------------------------------------------------------------------
+
+  Widget _buildSeguimiento() {
+    if (_cargando) {
+      return const _EstadoCarga(mensaje: 'Cargando seguimiento...');
+    }
+    if (_error != null) {
+      return _EstadoError(mensaje: _error!, onReintentar: _cargar);
+    }
+
+    final filas = _filasDeSeguimiento();
+    if (filas.isEmpty) {
+      return const _SurfaceCard(
+        child: Text(
+          'Todavía no hay pacientes en tu panel.',
+          style: TextStyle(color: _muted, fontSize: 13),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _PageHeading(
+          title: 'Seguimiento de pacientes',
+          subtitle: 'Registro de ánimo, tareas pendientes y próxima cita.',
         ),
         const SizedBox(height: 12),
-        _AlertCard(
-          key: const Key('criticalAlertKaren'),
-          initials: 'KZ',
-          patient: 'Karen Lucia Zapata',
-          tag: 'GAD-7 +3 PTS',
-          tagColor: _amber,
-          tagBackground: _amberSoft,
-          status: 'ALERTA ÁMBAR • PRIORIDAD MODERADA',
-          statusColor: _amber,
-          severity: _AlertSeverity.amber,
-          description: const TextSpan(
+        _SurfaceCard(
+          child: Column(
             children: [
-              TextSpan(
-                text: 'Inasistencia reiterada a tareas de diario (3 días consecutivos sin registro) con incremento de ',
-              ),
-              TextSpan(
-                text: '+3 puntos en GAD-7 semanal',
-                style: TextStyle(color: _amber, fontWeight: FontWeight.w700),
-              ),
-              TextSpan(text: ' respecto al baseline.'),
+              for (var i = 0; i < filas.length; i++) ...[
+                if (i > 0) const Divider(height: 20, color: _line),
+                _FollowUpRow(
+                  key: Key('seguimiento-${filas[i].idPaciente}'),
+                  initials: iniciales(filas[i].nombre),
+                  patient: filas[i].nombre,
+                  detail: filas[i].detalle,
+                  badge: filas[i].badge,
+                  color: filas[i].color,
+                ),
+              ],
             ],
           ),
-          metricsLine: const TextSpan(
-            children: [
-              TextSpan(text: 'Adherencia TCC: '),
-              TextSpan(
-                text: '32% (-25%)',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              TextSpan(text: ' Score GAD-7: '),
-              TextSpan(
-                text: '14 / 21',
-                style: TextStyle(color: _amber, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          primaryAction: 'Recordatorio de tarea TCC',
-          primaryIcon: Icons.notifications_active_outlined,
-          primaryColor: _green,
-          primaryBackground: _greenSoft,
-          secondaryAction: 'Notificar Acompañante (OPER 1)',
-          secondaryIcon: Icons.support_agent_rounded,
-          secondaryColor: _muted,
-          onPrimaryAction: () =>
-              _showNotice('Recordatorio de tarea enviado a Karen Lucia.'),
-          onSecondaryAction: () =>
-              _showNotice('Se notificará al acompañante autorizado.'),
         ),
       ],
     );
   }
 
-  Widget _buildGlobalTrends() {
+  List<_FilaSeguimiento> _filasDeSeguimiento() {
+    final hoy = DateTime.now();
+    final nombres = _nombres;
+    final diasPorPaciente = _diasConRegistro;
+    final tareasPorPaciente = _tareasPendientes;
+    final extremas = _citasExtremas;
+    final alertasPorPaciente = _alertasPorPaciente;
+
+    final filas = <_FilaSeguimiento>[];
+    for (final id in _pacientes) {
+      final dias = diasPorPaciente[id] ?? const <DateTime>{};
+      final sinRegistro = PanelAlertas.diasSinRegistro(dias, hoy);
+      final adherencia =
+          PanelAlertas.porcentajeAdherencia(dias.length, _diasVentana);
+      final tareas = tareasPorPaciente[id] ?? 0;
+      final alertas = alertasPorPaciente[id] ?? const <Alerta>[];
+
+      final detalles = <String>[];
+      if (sinRegistro == 0) {
+        detalles.add('Registro al día');
+      } else {
+        detalles.add(
+          '$sinRegistro ${sinRegistro == 1 ? 'día' : 'días'} sin registro',
+        );
+      }
+      if (tareas > 0) {
+        detalles.add(
+          '$tareas ${tareas == 1 ? 'tarea' : 'tareas'} '
+          '${tareas == 1 ? 'pendiente' : 'pendientes'}',
+        );
+      }
+      final proxima = extremas[id]?.proxima;
+      detalles.add(
+        proxima == null
+            ? 'Sin próxima cita'
+            : 'Próxima cita ${tiempoRelativo(proxima.fechaHora).toLowerCase()}',
+      );
+      if (alertas.isNotEmpty) {
+        detalles.add(
+          '${alertas.length} ${alertas.length == 1 ? 'alerta abierta' : 'alertas abiertas'}',
+        );
+      }
+
+      final urgente = alertas.any((a) => a.severidad.esUrgente);
+      filas.add(_FilaSeguimiento(
+        idPaciente: id,
+        nombre: nombres[id] ?? 'Paciente',
+        detalle: detalles.join(' · '),
+        badge: '$adherencia% adherencia',
+        color: urgente
+            ? _red
+            : sinRegistro >= 3
+                ? _amber
+                : _green,
+        urgente: urgente,
+        diasSinRegistro: sinRegistro,
+      ));
+    }
+
+    // Primero lo que exige atencion: alertas urgentes y luego quien lleva mas
+    // dias sin registrar.
+    filas.sort((a, b) {
+      if (a.urgente != b.urgente) return a.urgente ? -1 : 1;
+      return b.diasSinRegistro.compareTo(a.diasSinRegistro);
+    });
+    return filas;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2: metricas
+  // ---------------------------------------------------------------------------
+
+  Widget _buildMetricas() {
+    if (_cargando) {
+      return const _EstadoCarga(mensaje: 'Cargando métricas...');
+    }
+    if (_error != null) {
+      return _EstadoError(mensaje: _error!, onReintentar: _cargar);
+    }
+
+    final pacientes = _pacientes.length;
+    final conAlertaAlta = _pacientesConAlertaSeveridad(Severidad.alta);
+    final conAlertaMedia = _pacientesConAlertaSeveridad(Severidad.media) -
+        conAlertaAlta;
+    final sinAlerta = pacientes - conAlertaAlta - conAlertaMedia;
+    final adherencia = _adherenciaPromedio();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Row(
-          children: [
-            Icon(Icons.analytics_outlined, color: _green, size: 19),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Tendencias Globales de Pacientes',
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'serif',
-                ),
-              ),
-            ),
-            Text(
-              'N = 48\nactivos',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: _muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        const _PageHeading(
+          title: 'Métricas clínicas',
+          subtitle: 'Indicadores del panel de pacientes activos.',
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _SurfaceCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Distribución Clínica del Panel',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: _LargeMetric(
+                      value: '$pacientes',
+                      label: 'Pacientes en el panel',
                     ),
                   ),
-                  _MetricBadge(
-                    text: 'Corte 7d',
-                    foreground: _green,
-                    background: _greenSoft,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: const SizedBox(
-                  height: 14,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 78,
-                        child: ColoredBox(color: Color(0xFF0EAF82)),
-                      ),
-                      Expanded(
-                        flex: 14,
-                        child: ColoredBox(color: Color(0xFFF59E0B)),
-                      ),
-                      Expanded(
-                        flex: 8,
-                        child: ColoredBox(color: Color(0xFF965D4C)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Row(
-                children: [
                   Expanded(
-                    child: _DistributionTile(
-                      percentage: '78%',
-                      label: 'Mejoría /\nEstables',
-                      color: _green,
-                      background: Color(0xFFF0FBF4),
+                    child: _LargeMetric(
+                      value: '$adherencia%',
+                      label: 'Adherencia promedio',
                     ),
                   ),
-                  SizedBox(width: 8),
                   Expanded(
-                    child: _DistributionTile(
-                      percentage: '14%',
-                      label: 'En observación',
-                      color: _amber,
-                      background: Color(0xFFFFFAEB),
-                    ),
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: _DistributionTile(
-                      percentage: '8%',
-                      label: 'Intervención',
-                      color: _red,
-                      background: _redSoft,
+                    child: _LargeMetric(
+                      value: '${_alertas.length}',
+                      label: 'Alertas abiertas',
                     ),
                   ),
                 ],
               ),
-              const Divider(height: 20, color: _line),
+              const Divider(height: 22, color: _line),
+              _buildDistribution(
+                conAlertaAlta: conAlertaAlta,
+                conAlertaMedia: conAlertaMedia,
+                sinAlerta: sinAlerta,
+                total: pacientes,
+              ),
+              const Divider(height: 22, color: _line),
               _buildAdherenceChart(),
             ],
           ),
@@ -425,20 +789,105 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     );
   }
 
-  Widget _buildAdherenceChart() {
-    const values = [65, 72, 68, 80, 84, 58, 76];
-    const labels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  /// Reparto de los pacientes segun su alerta mas grave.
+  Widget _buildDistribution({
+    required int conAlertaAlta,
+    required int conAlertaMedia,
+    required int sinAlerta,
+    required int total,
+  }) {
+    int porcentaje(int cantidad) =>
+        total == 0 ? 0 : (cantidad * 100 / total).round();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Row(
           children: [
             Expanded(
+              child: Text(
+                'Estado del panel',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            _MetricBadge(
+              text: 'Corte ${_diasVentana}d',
+              foreground: _green,
+              background: _greenSoft,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _DistributionTile(
+                percentage: '${porcentaje(conAlertaAlta)}%',
+                label: 'Alerta\nalta',
+                color: _red,
+                background: _redSoft,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DistributionTile(
+                percentage: '${porcentaje(conAlertaMedia)}%',
+                label: 'Alerta\nmoderada',
+                color: _amber,
+                background: _amberSoft,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DistributionTile(
+                percentage: '${porcentaje(sinAlerta)}%',
+                label: 'Sin\nalerta',
+                color: _green,
+                background: _greenSoft,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Registro de animo de los ultimos 7 dias.
+  ///
+  /// Cada barra es el porcentaje de pacientes del panel que registro ese dia.
+  Widget _buildAdherenceChart() {
+    final valores = _registroPorDia;
+    final hoy = DateTime.now();
+    const nombresDias = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+    final etiquetas = List<String>.generate(
+      _diasVentana,
+      (i) => nombresDias[
+          (DateTime(hoy.year, hoy.month, hoy.day)
+                      .subtract(Duration(days: _diasVentana - 1 - i))
+                      .weekday -
+                  1) %
+              7],
+    );
+    final promedio = valores.isEmpty
+        ? 0
+        : (valores.reduce((a, b) => a + b) / valores.length).round();
+    final sobreMeta = valores.where((v) => v >= 70).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Adherencia semanal a tareas TCC y diario',
+                    'Registro diario de ánimo',
                     style: TextStyle(
                       color: _ink,
                       fontSize: 13,
@@ -447,15 +896,15 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   ),
                   SizedBox(height: 3),
                   Text(
-                    'Cumplimiento diario sobre registro esperado',
+                    'Porcentaje de pacientes que registró cada día',
                     style: TextStyle(color: _muted, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             _MetricBadge(
-              text: 'Promedio\n74%',
+              text: 'Promedio\n$promedio%',
               foreground: _green,
               background: _greenSoft,
             ),
@@ -476,28 +925,26 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    for (var i = 0; i < values.length; i++)
+                    for (var i = 0; i < valores.length; i++)
                       Expanded(
                         child: _BarColumn(
-                          value: values[i],
-                          label: labels[i],
-                          color: i == 5
-                              ? const Color(0xFFFBBF24)
-                              : i == 3 || i == 4
-                              ? const Color(0xFF059669)
-                              : const Color(0xFF10B981),
-                          weekend: i == 5,
+                          value: valores[i],
+                          label: etiquetas[i],
+                          color: valores[i] >= 70
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFFBBF24),
+                          destacado: valores[i] < 70,
                         ),
                       ),
                   ],
                 ),
               ),
               const Divider(height: 14, color: _line),
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.circle, size: 8, color: Color(0xFF10B981)),
-                  SizedBox(width: 6),
-                  Expanded(
+                  const Icon(Icons.circle, size: 8, color: Color(0xFF10B981)),
+                  const SizedBox(width: 6),
+                  const Expanded(
                     child: Text(
                       'Meta de registro: >70%',
                       style: TextStyle(color: _muted, fontSize: 11),
@@ -505,9 +952,9 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   ),
                   Expanded(
                     child: Text(
-                      '5 de 7 días sobre objetivo',
+                      '$sobreMeta de ${valores.length} días sobre objetivo',
                       textAlign: TextAlign.right,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: _green,
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -523,171 +970,58 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     );
   }
 
-  Widget _buildSafetyProtocol() {
-    return Container(
-      key: const Key('clinicalSafetyProtocol'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F2EE),
-        border: Border.all(color: _line),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.verified_user_outlined, color: _green, size: 17),
-              SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'Protocolo de Contingencia y Seguridad Clínica',
-                  style: TextStyle(
-                    color: _ink,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
-              style: TextStyle(color: _muted, fontSize: 12, height: 1.55),
-              children: [
-                TextSpan(text: 'Las '),
-                TextSpan(
-                  text: 'Alertas Rojas',
-                  style: TextStyle(color: _red, fontWeight: FontWeight.w600),
-                ),
-                TextSpan(
-                  text: ' disparan notificación simultánea al terapeuta y pre-aviso silencioso al equipo de guardia Mindjora. Se recomienda abrir slot de evaluación antes de ',
-                ),
-                TextSpan(
-                  text: '24 horas',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(text: ' para mitigar riesgos de descompensación.'),
-              ],
-            ),
-          ),
-          SizedBox(height: 9),
-          Row(
-            children: [
-              Icon(Icons.support_agent_rounded, color: _green, size: 16),
-              SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'Línea de guardia clínica activa: Anexo #402',
-                  style: TextStyle(
-                    color: _green,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+  /// Pacientes con una alerta de severidad [severidad] o peor.
+  int _pacientesConAlertaSeveridad(Severidad severidad) {
+    final ids = <int>{};
+    for (final alerta in _alertas) {
+      if (alerta.severidad.indice >= severidad.indice) {
+        ids.add(alerta.idPaciente);
+      }
+    }
+    return ids.length;
   }
 
-  Widget _buildFollowUp() {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _PageHeading(
-          title: 'Seguimiento de pacientes',
-          subtitle: 'Tareas terapéuticas, adherencia y próxima acción clínica.',
-        ),
-        SizedBox(height: 12),
-        _SurfaceCard(
-          child: Column(
-            children: [
-              _FollowUpRow(
-                initials: 'KZ',
-                patient: 'Karen Lucia Zapata',
-                detail: 'Tarea TCC pendiente · 3 días sin registro',
-                badge: '32% adherencia',
-                color: _amber,
-              ),
-              Divider(height: 20, color: _line),
-              _FollowUpRow(
-                initials: 'JM',
-                patient: 'Jaider Mercado',
-                detail: 'Check-in nocturno · cita recomendada antes de 24 h',
-                badge: 'Prioridad inmediata',
-                color: _red,
-              ),
-              Divider(height: 20, color: _line),
-              _FollowUpRow(
-                initials: 'KL',
-                patient: 'Karen Lucia Zapata',
-                detail: 'Próxima sesión · Terapia Individual TCC',
-                badge: 'Sesión 8',
-                color: _green,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+  /// Adherencia promedio del panel.
+  int _adherenciaPromedio() {
+    final diasPorPaciente = _diasConRegistro;
+    final pacientes = _pacientes;
+    if (pacientes.isEmpty) return 0;
+    var suma = 0;
+    for (final id in pacientes) {
+      final dias = diasPorPaciente[id] ?? const <DateTime>{};
+      suma += PanelAlertas.porcentajeAdherencia(dias.length, _diasVentana);
+    }
+    return (suma / pacientes.length).round();
   }
+}
 
-  Widget _buildMetrics() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _PageHeading(
-          title: 'Métricas clínicas',
-          subtitle: 'Indicadores agregados del panel de pacientes activos.',
-        ),
-        const SizedBox(height: 12),
-        _SurfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Row(
-                children: [
-                  Expanded(
-                    child: _LargeMetric(
-                      value: '48',
-                      label: 'Pacientes activos',
-                    ),
-                  ),
-                  Expanded(
-                    child: _LargeMetric(
-                      value: '78%',
-                      label: 'Estables o mejoría',
-                    ),
-                  ),
-                  Expanded(
-                    child: _LargeMetric(
-                      value: '74%',
-                      label: 'Adherencia promedio',
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(height: 22, color: _line),
-              _buildAdherenceChart(),
-              const SizedBox(height: 18),
-              const _LegendDot(color: _green, label: 'Mejoría / Estables 78%'),
-              const SizedBox(height: 5),
-              const _LegendDot(
-                color: Color(0xFFF0A51A),
-                label: 'En observación 14%',
-              ),
-              const SizedBox(height: 5),
-              const _LegendDot(color: _red, label: 'Intervención 8%'),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+/// Ultima cita pasada y proxima cita futura de un paciente.
+class _CitasExtremas {
+  const _CitasExtremas(this.ultima, this.proxima);
+
+  final Cita? ultima;
+  final Cita? proxima;
+}
+
+/// Una fila del tablero de seguimiento.
+class _FilaSeguimiento {
+  const _FilaSeguimiento({
+    required this.idPaciente,
+    required this.nombre,
+    required this.detalle,
+    required this.badge,
+    required this.color,
+    required this.urgente,
+    required this.diasSinRegistro,
+  });
+
+  final int idPaciente;
+  final String nombre;
+  final String detalle;
+  final String badge;
+  final Color color;
+  final bool urgente;
+  final int diasSinRegistro;
 }
 
 enum _AlertSeverity { red, amber }
@@ -705,7 +1039,6 @@ class _AlertCard extends StatelessWidget {
     required this.severity,
     required this.description,
     this.footer = const [],
-    this.metricsLine,
     required this.primaryAction,
     required this.primaryIcon,
     required this.secondaryAction,
@@ -725,15 +1058,16 @@ class _AlertCard extends StatelessWidget {
   final String status;
   final Color statusColor;
   final _AlertSeverity severity;
-  final TextSpan description;
+  final String description;
   final List<_FooterInfo> footer;
-  final TextSpan? metricsLine;
   final String primaryAction;
   final IconData primaryIcon;
   final String secondaryAction;
   final IconData secondaryIcon;
-  final VoidCallback onPrimaryAction;
-  final VoidCallback onSecondaryAction;
+
+  /// `null` deja el boton deshabilitado: se usa mientras la base responde.
+  final VoidCallback? onPrimaryAction;
+  final VoidCallback? onSecondaryAction;
   final Color primaryColor;
   final Color primaryBackground;
   final Color secondaryColor;
@@ -755,12 +1089,6 @@ class _AlertCard extends StatelessWidget {
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
-        ),
-        const SizedBox(height: 5),
-        _MetricBadge(
-          text: '#${initials == 'JM' ? 'JM-1102' : 'KZ-3041'}',
-          foreground: _muted,
-          background: const Color(0xFFF1F3EF),
         ),
         const SizedBox(height: 5),
         Row(
@@ -854,7 +1182,7 @@ class _AlertCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 7),
                     Expanded(
-                      child: Text.rich(
+                      child: Text(
                         description,
                         style: const TextStyle(
                           color: _ink,
@@ -865,27 +1193,17 @@ class _AlertCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (footer.isNotEmpty || metricsLine != null) ...[
+                if (footer.isNotEmpty) ...[
                   const Divider(height: 18, color: _line),
-                  if (footer.isNotEmpty)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var index = 0; index < footer.length; index++) ...[
-                          if (index > 0) const SizedBox(height: 6),
-                          footer[index],
-                        ],
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var index = 0; index < footer.length; index++) ...[
+                        if (index > 0) const SizedBox(height: 6),
+                        footer[index],
                       ],
-                    ),
-                  if (metricsLine != null)
-                    Text.rich(
-                      metricsLine!,
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 11,
-                        height: 1.4,
-                      ),
-                    ),
+                    ],
+                  ),
                 ],
               ],
             ),
@@ -961,6 +1279,77 @@ class _AlertCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EstadoCarga extends StatelessWidget {
+  const _EstadoCarga({required this.mensaje});
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SurfaceCard(
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              mensaje,
+              style: const TextStyle(color: _muted, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EstadoError extends StatelessWidget {
+  const _EstadoError({required this.mensaje, required this.onReintentar});
+
+  final String mensaje;
+  final Future<void> Function() onReintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.error_outline_rounded, color: _red, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  mensaje,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 13,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 40,
+            child: OutlinedButton(
+              onPressed: onReintentar,
+              child: const Text('Reintentar'),
             ),
           ),
         ],
@@ -1136,13 +1525,15 @@ class _BarColumn extends StatelessWidget {
     required this.value,
     required this.label,
     required this.color,
-    required this.weekend,
+    required this.destacado,
   });
 
   final int value;
   final String label;
   final Color color;
-  final bool weekend;
+
+  /// `true` cuando la barra queda por debajo de la meta: se pinta de ambar.
+  final bool destacado;
 
   @override
   Widget build(BuildContext context) {
@@ -1154,7 +1545,7 @@ class _BarColumn extends StatelessWidget {
           Text(
             '$value%',
             style: TextStyle(
-              color: weekend ? _amber : _green,
+              color: destacado ? _amber : _green,
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
@@ -1181,7 +1572,7 @@ class _BarColumn extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: weekend ? _amber : _muted,
+              color: destacado ? _amber : _muted,
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
@@ -1224,6 +1615,7 @@ class _PageHeading extends StatelessWidget {
 
 class _FollowUpRow extends StatelessWidget {
   const _FollowUpRow({
+    super.key,
     required this.initials,
     required this.patient,
     required this.detail,
@@ -1239,12 +1631,17 @@ class _FollowUpRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fondo = color == _red
+        ? _redSoft
+        : color == _green
+            ? _greenSoft
+            : _amberSoft;
     return Row(
       children: [
         _InitialTile(
           initials: initials,
           color: color,
-          background: color == _red ? _redSoft : _amberSoft,
+          background: fondo,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -1275,7 +1672,7 @@ class _FollowUpRow extends StatelessWidget {
         _MetricBadge(
           text: badge,
           foreground: color,
-          background: color == _red ? _redSoft : _amberSoft,
+          background: fondo,
         ),
       ],
     );
@@ -1306,24 +1703,6 @@ class _LargeMetric extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: _muted, fontSize: 10),
         ),
-      ],
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(Icons.circle, size: 9, color: color),
-        const SizedBox(width: 7),
-        Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
       ],
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
+import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 
+import 'core/iniciales.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/perfil_psicologo.dart';
@@ -124,17 +126,36 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   void _openPracticeSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const PsychologistPracticeSettingsScreen(),
+        builder: (_) => PsychologistPracticeSettingsScreen(
+          // La pantalla de practica ofrece "Mi perfil", y desde ahi tambien
+          // se puede cerrar sesion: el cierre lo resuelve el navegador raiz.
+          onLogout: widget.onLogout,
+        ),
       ),
     );
   }
 
-  void _openAlerts() {
-    Navigator.of(context).push(
+  Future<void> _openProfile() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PsychologistProfileScreen(onLogout: widget.onLogout),
+      ),
+    );
+    // El nombre del encabezado se lee de `usuario`: si se edito en el perfil,
+    // sin recargar el Inicio seguiria mostrando el anterior.
+    if (mounted) _cargar();
+  }
+
+  Future<void> _openAlerts() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const PsychologistAlertsScreen(),
       ),
     );
+    // Al volver, el contador de alertas del panel puede haber cambiado: en la
+    // pantalla de alertas se pueden atender o descartar. Sin recargar, el
+    // Inicio mostraria un numero viejo.
+    if (mounted) _cargar();
   }
 
   @override
@@ -232,10 +253,19 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
 
     return Row(
       children: [
-        _Avatar(
-          initials: iniciales,
-          background: const Color(0xFFE7EAE5),
-          size: 54,
+        Tooltip(
+          message: 'Mi perfil',
+          child: InkWell(
+            key: const Key('openProfileButton'),
+            onTap: _openProfile,
+            customBorder: const CircleBorder(),
+            child: _Avatar(
+              initials: iniciales,
+              background: const Color(0xFFE7EAE5),
+              size: 54,
+              fotoUrl: perfil?.fotoUrl,
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -288,12 +318,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             if (action == _ProfileAction.logout) {
               widget.onLogout?.call();
             } else {
-              final nombre = _perfil?.nombre;
-              _showNotice(
-                nombre == null
-                    ? 'No se pudo cargar el perfil.'
-                    : 'Perfil profesional de $nombre.',
-              );
+              _openProfile();
             }
           },
           itemBuilder: (context) => const [
@@ -301,7 +326,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               value: _ProfileAction.profile,
               child: ListTile(
                 leading: Icon(Icons.person_outline_rounded),
-                title: Text('Ver perfil'),
+                title: Text('Mi perfil'),
                 contentPadding: EdgeInsets.zero,
               ),
             ),
@@ -668,16 +693,7 @@ List<Cita> get _citasDelDiaSeleccionado {
       '${momento.minute.toString().padLeft(2, '0')}';
 
   /// Primeras iniciales del nombre. Si no hay nombre, un guion.
-  String _iniciales(String? nombre) {
-    final limpio = (nombre ?? '').trim();
-    if (limpio.isEmpty) return '-';
-    final partes = limpio.split(RegExp(r'\s+'));
-    if (partes.length == 1) {
-      return partes.first.substring(0, partes.first.length >= 2 ? 2 : 1)
-          .toUpperCase();
-    }
-    return '${partes.first[0]}${partes.last[0]}'.toUpperCase();
-  }
+  String _iniciales(String? nombre) => iniciales(nombre);
 
   /// Texto de la etiqueta segun el estado. `COMPLETADA` se muestra como
   /// "Realizada" porque es el termino que usa el resto de la app.
@@ -992,14 +1008,19 @@ class _Avatar extends StatelessWidget {
     required this.initials,
     required this.background,
     this.size = 44,
+    this.fotoUrl,
   });
 
   final String initials;
   final Color background;
   final double size;
 
+  /// Foto de perfil. Si falta o no carga, se muestran las iniciales.
+  final String? fotoUrl;
+
   @override
   Widget build(BuildContext context) {
+    final url = fotoUrl;
     return Container(
       width: size,
       height: size,
@@ -1009,13 +1030,29 @@ class _Avatar extends StatelessWidget {
         border: Border.all(color: _line),
         borderRadius: BorderRadius.circular(5),
       ),
-      child: Text(
-        initials,
-        style: TextStyle(
-          color: _blue,
-          fontSize: size * .27,
-          fontWeight: FontWeight.w700,
-        ),
+      child: url == null
+          ? _iniciales()
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => _iniciales(),
+              ),
+            ),
+    );
+  }
+
+  Widget _iniciales() {
+    return Text(
+      initials,
+      style: TextStyle(
+        color: _blue,
+        fontSize: size * .27,
+        fontWeight: FontWeight.w700,
       ),
     );
   }

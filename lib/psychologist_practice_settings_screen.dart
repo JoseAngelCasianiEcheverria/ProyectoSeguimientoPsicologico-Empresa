@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 
 const _settingsPage = Color(0xFFF8F9F6);
 const _settingsInk = Color(0xFF25343D);
@@ -8,7 +9,11 @@ const _settingsGreen = Color(0xFF315F53);
 const _settingsPanel = Color(0xFFF4F5F2);
 
 class PsychologistPracticeSettingsScreen extends StatefulWidget {
-  const PsychologistPracticeSettingsScreen({super.key});
+  const PsychologistPracticeSettingsScreen({super.key, this.onLogout});
+
+  /// Se reenvia al perfil: desde esta pantalla tambien se puede abrir, y el
+  /// cierre de sesion lo resuelve el navegador raiz, no esta pantalla.
+  final VoidCallback? onLogout;
 
   @override
   State<PsychologistPracticeSettingsScreen> createState() =>
@@ -142,6 +147,29 @@ class _PsychologistPracticeSettingsScreenState
                 label: 'Sincronizado',
                 icon: Icons.sync_rounded,
                 color: _settingsGreen,
+              ),
+              TextButton.icon(
+                key: const Key('openProfileFromSettings'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PsychologistProfileScreen(
+                        onLogout: widget.onLogout,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.person_outline_rounded, size: 18),
+                label: const Text('Mi perfil'),
+                style: TextButton.styleFrom(
+                  foregroundColor: _settingsGreen,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               IconButton(
                 tooltip: 'Volver a la agenda',

@@ -274,13 +274,17 @@ void main() {
 
     expect(find.byType(PsychologistAlertsScreen), findsOneWidget);
     expect(find.text('Alertas Tempranas y Evolución'), findsOneWidget);
-    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    // El nombre del paciente sale de la alerta, no de un literal.
     expect(find.text('Jaider Mercado'), findsWidgets);
-    expect(find.text('Karen Lucia Zapata'), findsOneWidget);
+    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
+    // El texto de la alerta es el que escribio el trigger en la base.
     expect(
-      find.text('Protocolo de Contingencia y Seguridad Clínica'),
+      find.text('Animo bajo en 3 dias consecutivos (ultimo registro: 12 de 100).'),
       findsOneWidget,
     );
+    // El bloque que antes prometia un equipo de guardia ahora explica las
+    // reglas reales del motor.
+    expect(find.text('Cómo se generan estas alertas'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -291,21 +295,22 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: PsychologistAlertsScreen()),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('alertsTab-1')));
     await tester.pumpAndSettle();
     expect(find.text('Seguimiento de pacientes'), findsOneWidget);
-    expect(find.textContaining('3 días sin registro'), findsOneWidget);
+    // La adherencia sale de los registros de la base, no de un texto fijo.
+    expect(find.textContaining('sin registro'), findsWidgets);
+    expect(find.textContaining('% adherencia'), findsWidgets);
+    expect(find.text('Jaider Mercado'), findsWidgets);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byKey(const Key('alertsTab-2')));
     await tester.pumpAndSettle();
     expect(find.text('Métricas clínicas'), findsOneWidget);
-    expect(find.text('Pacientes activos'), findsOneWidget);
-    expect(
-      find.text('Adherencia semanal a tareas TCC y diario'),
-      findsOneWidget,
-    );
+    expect(find.text('Pacientes en el panel'), findsOneWidget);
+    expect(find.text('Registro diario de ánimo'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
