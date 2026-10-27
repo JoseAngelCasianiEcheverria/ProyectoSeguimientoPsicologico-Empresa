@@ -2,7 +2,7 @@ name: mindjora_clinica
 description: "Portal clínico Mindjora para profesionales de salud mental."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
@@ -51,11 +51,24 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
-
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
-  uses-material-design: true
+  uses-material-design:
+    true
+
+    # Fuente serif (Lora). Se registra con el nombre 'serif' para que todos los
+  # TextStyle(fontFamily: 'serif') del proyecto la usen sin tocar el código.
+  fonts:
+    - family: serif
+      fonts:
+        - asset: fonts/Lora_400Regular.ttf
+        - asset: fonts/Lora_500Medium.ttf
+          weight: 500
+        - asset: fonts/Lora_600SemiBold.ttf
+          weight: 600
+        - asset: fonts/Lora_700Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

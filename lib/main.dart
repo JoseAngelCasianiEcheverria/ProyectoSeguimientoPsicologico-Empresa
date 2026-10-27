@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/company_login_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
 
@@ -132,6 +133,13 @@ class _LoginScreenState extends State<LoginScreen> {
         .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
   }
 
+  // Abre el acceso de gestión para empresas (pantalla 1 del portal de empresa).
+  void _openCompanyLogin() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const CompanyLoginScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -157,7 +165,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       _loginCard(isNarrow: isNarrow),
                       const SizedBox(height: 22),
                       _registrationLinkCard(isNarrow: isNarrow),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 8),
+                      // Enlace discreto hacia el acceso de empresas.
+                      TextButton.icon(
+                        key: const Key('companyAccessLink'),
+                        onPressed: _openCompanyLogin,
+                        icon: const Icon(Icons.business_outlined, size: 18),
+                        label: const Text('Acceso para empresas'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          foregroundColor: _muted,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       const _PrivacyNotice(),
                     ],
                   ),
