@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/company_login_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
+import 'package:mindjora_clinica/input_rules.dart';
 
 const _ink = Color(0xFF24313A);
 const _muted = Color(0xFF5D6A72);
@@ -211,18 +212,15 @@ class _LoginScreenState extends State<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
+              // No deja escribir espacios en el correo.
+              inputFormatters: InputRules.email,
               decoration: const InputDecoration(
                 hintText: 'doctor@clinica.es',
                 prefixIcon: Icon(Icons.mail_outline_rounded),
               ),
-              validator: (value) {
-                final email = value?.trim() ?? '';
-                if (email.isEmpty) return 'Ingresa tu correo profesional.';
-                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                  return 'Ingresa un correo válido.';
-                }
-                return null;
-              },
+              validator: InputRules.emailValidator(
+                'Ingresa tu correo profesional.',
+              ),
             ),
             const SizedBox(height: 18),
             Row(

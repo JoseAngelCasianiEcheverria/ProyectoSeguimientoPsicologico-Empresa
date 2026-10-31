@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mindjora_clinica/company_shared.dart';
+import 'package:mindjora_clinica/input_rules.dart';
 
 // Paleta tomada del diseño de Figma (misma que la pantalla de acceso).
 const _ink = Color(0xFF24313A);
@@ -114,13 +115,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
       'Datos válidos en este dispositivo. Para crear la entidad y asignar '
       'las licencias falta conectar el servicio de registro corporativo.',
     );
-  }
-
-  String? Function(String?) _required(String message) {
-    return (value) {
-      if (value == null || value.trim().isEmpty) return message;
-      return null;
-    };
   }
 
   @override
@@ -356,7 +350,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             controller: _nameController,
             hint: 'Ej. InnovaTech Solutions S.A.',
             textInputAction: TextInputAction.next,
-            validator: _required('Ingresa el nombre comercial de la empresa.'),
+            inputFormatters: InputRules.companyName,
+            validator: InputRules.companyNameValidator(
+              'Ingresa el nombre comercial de la empresa.',
+            ),
           ),
           const SizedBox(height: 14),
           _Field(
@@ -365,7 +362,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             controller: _taxIdController,
             hint: 'Ej. 76.432.890-K',
             textInputAction: TextInputAction.next,
-            validator: _required('Ingresa el identificador tributario.'),
+            // Solo letras, números, punto y guion (sin espacios).
+            inputFormatters: InputRules.taxId,
+            validator: InputRules.taxIdValidator(
+              'Ingresa el identificador tributario.',
+            ),
           ),
           const SizedBox(height: 14),
           _Field(
@@ -376,6 +377,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 'el acompañamiento psicológico corporativo...',
             maxLines: 4,
             keyboardType: TextInputType.multiline,
+            inputFormatters: InputRules.longText,
           ),
         ],
       ),
@@ -646,7 +648,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             controller: _adminNameController,
             hint: 'Ej. Karen Lucia Zapata Castaño',
             textInputAction: TextInputAction.next,
-            validator: _required('Ingresa el nombre del administrador.'),
+            // Solo letras: no deja escribir números ni símbolos.
+            inputFormatters: InputRules.personName,
+            validator: InputRules.personNameValidator(
+              'Ingresa el nombre del administrador.',
+            ),
           ),
           const SizedBox(height: 14),
           _Field(
@@ -656,15 +662,12 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             hint: 'rh@empresa.com',
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
+            // No deja escribir espacios en el correo.
+            inputFormatters: InputRules.email,
             suffix: const Icon(Icons.mail_outline_rounded, size: 18),
-            validator: (value) {
-              final email = value?.trim() ?? '';
-              if (email.isEmpty) return 'Ingresa el correo corporativo.';
-              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                return 'Ingresa un correo válido.';
-              }
-              return null;
-            },
+            validator: InputRules.emailValidator(
+              'Ingresa el correo corporativo.',
+            ),
           ),
           const SizedBox(height: 14),
           _Field(
@@ -673,14 +676,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             controller: _adminPhoneController,
             hint: '+57 3011980753',
             keyboardType: TextInputType.phone,
+            // Solo deja escribir números, "+" y espacios (no letras).
+            inputFormatters: InputRules.phone,
             textInputAction: TextInputAction.next,
             suffix: const Icon(Icons.phone_outlined, size: 18),
-            validator: (value) {
-              if ((value?.trim() ?? '').length < 7) {
-                return 'Ingresa un teléfono de contacto válido.';
-              }
-              return null;
-            },
+            validator: InputRules.phoneValidator,
           ),
           const SizedBox(height: 14),
           _Field(
@@ -691,6 +691,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             hint: '••••••••••••',
             obscure: _hidePassword,
             textInputAction: TextInputAction.done,
+            // Sin espacios; la contraseña debe llevar letras y números.
+            inputFormatters: InputRules.password,
             suffix: IconButton(
               tooltip:
                   _hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña',
@@ -702,15 +704,7 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                 size: 18,
               ),
             ),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Ingresa una contraseña de administración.';
-              }
-              if (value.length < 8) {
-                return 'Usa al menos 8 caracteres.';
-              }
-              return null;
-            },
+            validator: InputRules.newPasswordValidator,
           ),
         ],
       ),
@@ -811,6 +805,7 @@ class _Field extends StatelessWidget {
     this.hint,
     this.validator,
     this.keyboardType,
+    this.inputFormatters,
     this.textInputAction,
     this.suffix,
     this.readOnly = false,
@@ -826,6 +821,8 @@ class _Field extends StatelessWidget {
   final String? hint;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
+  // Filtros de teclado (ej. solo números en el teléfono).
+  final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
   final Widget? suffix;
   final bool readOnly;
@@ -869,6 +866,7 @@ class _Field extends StatelessWidget {
           obscureText: obscure,
           maxLines: obscure ? 1 : maxLines,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           textInputAction: textInputAction,
           validator: validator,
           style: TextStyle(

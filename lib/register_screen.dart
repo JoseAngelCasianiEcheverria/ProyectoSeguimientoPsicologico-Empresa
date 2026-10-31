@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mindjora_clinica/input_rules.dart';
 
 const _ink = Color(0xFF24313A);
 const _muted = Color(0xFF5D6A72);
@@ -170,7 +172,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _nameController,
             hint: 'Lic. Yani Casiani',
             icon: Icons.person_outline_rounded,
-            validator: _requiredValidator('Ingresa tu nombre completo.'),
+            inputFormatters: InputRules.personName,
+            validator: InputRules.personNameValidator(
+              'Ingresa tu nombre completo.',
+            ),
           ),
           _RegistrationField(
             width: fieldWidth,
@@ -178,7 +183,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _titleController,
             hint: 'Psicóloga Clínica y de la Salud',
             icon: Icons.workspace_premium_outlined,
-            validator: _requiredValidator('Ingresa tu título profesional.'),
+            inputFormatters: InputRules.professionalTitle,
+            validator: InputRules.professionalTitleValidator(
+              'Ingresa tu título profesional.',
+            ),
           ),
           _RegistrationField(
             width: fieldWidth,
@@ -186,7 +194,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _licenseController,
             hint: 'CPsP-94812',
             icon: Icons.verified_user_outlined,
-            validator: _requiredValidator(
+            inputFormatters: InputRules.licenseNumber,
+            validator: InputRules.licenseNumberValidator(
               'Ingresa tu número de colegiatura o licencia.',
             ),
           ),
@@ -203,14 +212,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             hint: 'y.casiani@saludintegral.org',
             icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
-            validator: (value) {
-              final email = value?.trim() ?? '';
-              if (email.isEmpty) return 'Ingresa tu correo profesional.';
-              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                return 'Ingresa un correo válido.';
-              }
-              return null;
-            },
+            inputFormatters: InputRules.email,
+            validator: InputRules.emailValidator(
+              'Ingresa tu correo profesional.',
+            ),
           ),
           _RegistrationField(
             width: fieldWidth,
@@ -219,12 +224,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             hint: '+51 900 000 000',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
-            validator: (value) {
-              if ((value?.trim() ?? '').length < 7) {
-                return 'Ingresa un teléfono de contacto válido.';
-              }
-              return null;
-            },
+            // Solo deja escribir números, "+" y espacios (no letras).
+            inputFormatters: InputRules.phone,
+            validator: InputRules.phoneValidator,
           ),
         ],
       ),
@@ -268,7 +270,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _organizationController,
                 hint: 'RED-SALUD-2024',
                 icon: Icons.key_outlined,
-                validator: _requiredValidator(
+                inputFormatters: InputRules.organizationCode,
+                validator: InputRules.organizationCodeValidator(
                   'Ingresa el código de tu empresa o clínica.',
                 ),
                 suffix: TextButton.icon(
@@ -428,13 +431,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
-
-  String? Function(String?) _requiredValidator(String errorText) {
-    return (value) {
-      if (value == null || value.trim().isEmpty) return errorText;
-      return null;
-    };
-  }
 }
 
 class _RegistrationHeader extends StatelessWidget {
@@ -572,6 +568,7 @@ class _RegistrationField extends StatelessWidget {
     this.width,
     this.validator,
     this.keyboardType,
+    this.inputFormatters,
     this.suffix,
   });
 
@@ -582,6 +579,8 @@ class _RegistrationField extends StatelessWidget {
   final IconData icon;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
+  // Filtros de teclado (ej. solo números en el teléfono).
+  final List<TextInputFormatter>? inputFormatters;
   final Widget? suffix;
 
   @override
@@ -603,6 +602,7 @@ class _RegistrationField extends StatelessWidget {
           TextFormField(
             controller: controller,
             keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
             validator: validator,
             decoration: InputDecoration(
               hintText: hint,

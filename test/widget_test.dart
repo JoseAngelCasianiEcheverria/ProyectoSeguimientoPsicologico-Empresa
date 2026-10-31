@@ -158,6 +158,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('psychologist phone field only accepts numbers', (tester) async {
+    await _setViewport(tester, width: 430, height: 1400);
+    await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+    // Este campo no tiene Key: se busca por su texto de ayuda (hint).
+    final phone = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == '+51 900 000 000',
+    );
+
+    await tester.ensureVisible(phone);
+    await tester.enterText(phone, 'abc+57 301xyz1980753');
+    await tester.pump();
+    expect(find.text('+57 3011980753'), findsOneWidget);
+    expect(find.text('abc+57 301xyz1980753'), findsNothing);
+  });
+
   testWidgets('psychologist home shows appointments and switches sections', (
     tester,
   ) async {
@@ -286,6 +303,112 @@ void _companyRegisterTests() {
       find.text('Ingresa una contraseña de administración.'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company phone field only accepts numbers', (tester) async {
+    await _setViewport(tester, width: 430, height: 1400);
+    await tester.pumpWidget(const MaterialApp(home: CompanyRegisterScreen()));
+    final phone = find.byKey(const Key('adminPhoneField'));
+
+    // Las letras se descartan; los números, "+" y espacios se conservan.
+    await tester.ensureVisible(phone);
+    await tester.enterText(phone, 'abc+57 301xyz1980753');
+    await tester.pump();
+    // Se lee el texto escrito en el campo (el hint puede ser igual al valor).
+    final typed = tester
+        .widget<TextField>(
+          find.descendant(of: phone, matching: find.byType(TextField)),
+        )
+        .controller!
+        .text;
+    expect(typed, '+57 3011980753');
+  });
+
+  testWidgets('company fields only accept the data type they ask for', (
+    tester,
+  ) async {
+    await _setViewport(tester, width: 430, height: 1400);
+    await tester.pumpWidget(const MaterialApp(home: CompanyRegisterScreen()));
+
+    Future<void> type(String key, String text) async {
+      final field = find.byKey(Key(key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+      await tester.pump();
+    }
+
+    String valueOf(String key) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+
+    // Nombre: se descartan los números y símbolos.
+    await type('adminNameField', 'Karen 123 Zapata@#');
+    expect(valueOf('adminNameField'), 'Karen  Zapata');
+
+    // Correo: no admite espacios.
+    await type('adminEmailField', 'rh @ empresa.com');
+    expect(valueOf('adminEmailField'), 'rh@empresa.com');
+
+    // Identificador tributario: sin espacios ni símbolos y en mayúsculas.
+    await type('companyRegisterTaxIdField', 'ent 042 !k');
+    expect(valueOf('companyRegisterTaxIdField'), 'ENT042K');
+
+    // Contraseña: sin espacios.
+    await type('adminPasswordField', 'clave 1234');
+    expect(valueOf('adminPasswordField'), 'clave1234');
+  });
+
+  testWidgets('company registration rejects values with a wrong format', (
+    tester,
+  ) async {
+    await _setViewport(tester, width: 430, height: 1400);
+    await tester.pumpWidget(const MaterialApp(home: CompanyRegisterScreen()));
+
+    Future<void> type(String key, String text) async {
+      final field = find.byKey(Key(key));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+    }
+
+    await type('companyNameField', 'Mi Empresa SA');
+    await type('companyRegisterTaxIdField', 'ABCDE'); // sin números
+    await type('adminNameField', 'Karen'); // falta el apellido
+    await type('adminEmailField', 'rh@empresa'); // sin extensión
+    await type('adminPhoneField', '123'); // muy corto
+    await type('adminPasswordField', 'solo letras'); // sin números
+
+    // Se quita el foco del último campo: si queda activo, la pantalla se
+    // vuelve a desplazar hacia él y el botón sale del área visible.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    final submit = find.byKey(const Key('createCompanyButton'));
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Ingresa un identificador válido (letras, números y guiones).'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Escribe nombre y apellido, solo con letras.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ingresa un correo válido.'), findsOneWidget);
+    expect(
+      find.text('Ingresa un teléfono de contacto válido.'),
+      findsOneWidget,
+    );
+    expect(find.text('Incluye letras y números.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/company_dashboard_screen.dart';
 import 'package:mindjora_clinica/company_register_screen.dart';
 import 'package:mindjora_clinica/company_shared.dart';
+import 'package:mindjora_clinica/input_rules.dart';
 
 // Paleta tomada del diseño de Figma (misma familia que el resto del proyecto).
 const _ink = Color(0xFF24313A);
@@ -254,16 +255,15 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
               controller: _taxIdController,
               textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.characters,
+              // Solo letras, números, punto y guion (sin espacios).
+              inputFormatters: InputRules.taxId,
               decoration: const InputDecoration(
                 hintText: 'Ej. CL-84920194-K o ENT-042',
                 prefixIcon: Icon(Icons.badge_outlined, size: 19),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Ingresa el identificador de tu empresa.';
-                }
-                return null;
-              },
+              validator: InputRules.taxIdValidator(
+                'Ingresa el identificador de tu empresa.',
+              ),
             ),
             const SizedBox(height: 16),
             const _FieldLabel('Correo corporativo'),
@@ -274,18 +274,15 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
+              // No deja escribir espacios en el correo.
+              inputFormatters: InputRules.email,
               decoration: const InputDecoration(
                 hintText: 'administracion@empresa.com',
                 prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
               ),
-              validator: (value) {
-                final email = value?.trim() ?? '';
-                if (email.isEmpty) return 'Ingresa tu correo corporativo.';
-                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                  return 'Ingresa un correo válido.';
-                }
-                return null;
-              },
+              validator: InputRules.emailValidator(
+                'Ingresa tu correo corporativo.',
+              ),
             ),
             const SizedBox(height: 16),
             // Etiqueta de contraseña + enlace de recuperación en la misma fila.
