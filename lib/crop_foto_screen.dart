@@ -44,11 +44,6 @@ class _CropFotoScreenState extends State<CropFotoScreen> {
 
   double get _escala => _controlador.value.getMaxScaleOnAxis();
 
-  /// Acerca o aleja alrededor del centro del marco.
-  ///
-  /// No basta con cambiar la escala: hay que componer el zoom con el
-  /// desplazamiento que ya tenia, o la foto se vuelve al centro con cada
-  /// pulsacion.
   void _zoom(double factor) {
     final caja = _marco.currentContext?.findRenderObject() as RenderBox?;
     if (caja == null) return;
