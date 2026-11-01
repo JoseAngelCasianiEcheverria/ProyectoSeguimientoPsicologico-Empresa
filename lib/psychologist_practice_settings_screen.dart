@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
+import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
 const _settingsPage = Color(0xFFF8F9F6);
 const _settingsInk = Color(0xFF25343D);
@@ -7,6 +8,76 @@ const _settingsMuted = Color(0xFF5C6970);
 const _settingsLine = Color(0xFFD5DAD4);
 const _settingsGreen = Color(0xFF315F53);
 const _settingsPanel = Color(0xFFF4F5F2);
+
+/// Etiqueta de cada dia de la semana. `S-D` no esta aqui porque la pantalla
+/// lo muestra como un solo bloque de fin de semana, sin horario propio.
+const _etiquetasPorDia = {
+  1: 'LUN',
+  2: 'MAR',
+  3: 'MIÉ',
+  4: 'JUE',
+  5: 'VIE',
+  6: 'SÁB',
+  7: 'DOM',
+};
+
+/// Convierte la agenda semanal de la pantalla en franjas concretas.
+///
+/// Cada rango del horario (`09:00-13:00 / 16:00-20:00`) se parte en bloques
+/// de una hora. Se descartan las franjas que ya pasaron.
+List<({DateTime inicio, DateTime fin})> generarSlots({
+  required DateTime desde,
+  required Map<String, bool> diasActivos,
+  required List<(String, String, String)> horarios,
+  int dias = 28,
+}) {
+  final regex = RegExp(r'(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})');
+  // shortcut: la agenda se maneja en hora de Colombia (UTC-5); si se atiende
+  // en otra zona, usar la zona del psicologo.
+  final hoy = desde.toUtc().subtract(const Duration(hours: 5));
+  final inicio = DateTime.utc(hoy.year, hoy.month, hoy.day);
+  final slots = <({DateTime inicio, DateTime fin})>[];
+
+  for (var i = 0; i < dias; i++) {
+    final fecha = inicio.add(Duration(days: i));
+    final etiqueta = _etiquetasPorDia[fecha.weekday];
+    if (etiqueta == null) continue;
+
+    for (final (dia, rango, _) in horarios) {
+      if (dia != etiqueta || diasActivos[dia] != true) continue;
+
+      for (final match in regex.allMatches(rango)) {
+        final horaInicio = int.parse(match.group(1)!);
+        final minutoInicio = int.parse(match.group(2)!);
+        final horaFin = int.parse(match.group(3)!);
+        final minutoFin = int.parse(match.group(4)!);
+        final finRango = fecha.add(
+          Duration(hours: horaFin + 5, minutes: minutoFin),
+        );
+
+        var hora = horaInicio;
+        var minuto = minutoInicio;
+        while (hora < horaFin || (hora == horaFin && minuto < minutoFin)) {
+          final comienzo = fecha.add(
+            Duration(hours: hora + 5, minutes: minuto),
+          );
+          final fin = comienzo.add(const Duration(hours: 1));
+          if (fin.isAfter(finRango)) break;
+          if (comienzo.isAfter(desde)) {
+            slots.add((inicio: comienzo, fin: fin));
+          }
+          minuto += 60;
+          if (minuto >= 60) {
+            minuto -= 60;
+            hora += 1;
+          }
+        }
+      }
+    }
+  }
+
+  return slots;
+}
 
 class PsychologistPracticeSettingsScreen extends StatefulWidget {
   const PsychologistPracticeSettingsScreen({super.key, this.onLogout});
@@ -30,6 +101,11 @@ class _PsychologistPracticeSettingsScreenState
   int _socialSlotCount = 2;
   int _bufferMinutes = 10;
   String _cancellationNotice = '12 horas';
+
+  int? _idPsicologo;
+  num? _tarifaBase;
+  bool _guardando = false;
+  final TextEditingController _tarifaControl = TextEditingController();
 
   final Map<String, bool> _activeDays = {
     'LUN': true,
@@ -59,6 +135,136 @@ class _PsychologistPracticeSettingsScreenState
           backgroundColor: _settingsInk,
         ),
       );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  @override
+  void dispose() {
+    _tarifaControl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargar() async {
+    try {
+      final fuente = PsicologoData.resolver();
+      final id = await fuente.idPsicologo();
+
+      num? tarifa;
+      try {
+        tarifa = (await fuente.perfil(id)).tarifaBase;
+      } catch (_) {
+        tarifa = null;
+      }
+
+      final slots = await fuente.disponibilidadFutura(id);
+      if (!mounted) return;
+      setState(() {
+        _idPsicologo = id;
+        _tarifaBase = tarifa;
+        for (final etiqueta in _etiquetasPorDia.values) {
+          _activeDays[etiqueta] = false;
+        }
+        for (final slot in slots) {
+          final local = slot.inicio.subtract(const Duration(hours: 5));
+          final etiqueta = _etiquetasPorDia[local.weekday];
+          if (etiqueta != null) _activeDays[etiqueta] = true;
+        }
+      });
+    } on RepositoryException catch (e) {
+      if (mounted) _showNotice(e.message);
+    } on Exception {
+      if (mounted) _showNotice('No se pudo cargar la disponibilidad.');
+    }
+  }
+
+  Future<void> _guardarAgenda() async {
+    final id = _idPsicologo;
+    if (id == null || _guardando) return;
+    setState(() => _guardando = true);
+    try {
+      await PsicologoData.resolver().guardarDisponibilidad(
+        id,
+        generarSlots(
+          desde: DateTime.now(),
+          diasActivos: _activeDays,
+          horarios: _schedules,
+        ),
+      );
+      if (!mounted) return;
+      _showNotice('Agenda actualizada.');
+    } on RepositoryException catch (e) {
+      if (mounted) _showNotice(e.message);
+    } on Exception {
+      if (mounted) _showNotice('No se pudo guardar la agenda.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _editarTarifa() async {
+    final id = _idPsicologo;
+    if (id == null) return;
+    _tarifaControl.text = '${(_tarifaBase ?? 150000).round()}';
+    final valor = await showDialog<num>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tarifa particular'),
+        content: TextField(
+          key: const Key('standardRateField'),
+          controller: _tarifaControl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Valor en COP'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('saveStandardRateButton'),
+            onPressed: () => Navigator.of(context).pop(
+              _parseCop(_tarifaControl.text),
+            ),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || valor == null) return;
+    if (valor <= 0) {
+      _showNotice('Ingresa un valor mayor a 0.');
+      return;
+    }
+    try {
+      await PsicologoData.resolver().actualizarTarifaBase(id, valor);
+      if (!mounted) return;
+      setState(() => _tarifaBase = valor);
+      _showNotice('Tarifa actualizada.');
+    } on RepositoryException catch (e) {
+      if (mounted) _showNotice(e.message);
+    }
+  }
+
+  /// Acepta "150000", "150.000" o "150,000": en COP no hay decimales.
+  int? _parseCop(String texto) {
+    final limpio = texto.replaceAll(RegExp(r'[^0-9]'), '');
+    return limpio.isEmpty ? null : int.tryParse(limpio);
+  }
+
+  /// Formatea un monto en pesos con puntos de miles.
+  String _cop(num? valor) {
+    final texto = (valor ?? 150000).round().toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < texto.length; i++) {
+      if (i > 0 && (texto.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(texto[i]);
+    }
+    return buffer.toString();
   }
 
   @override
@@ -96,11 +302,15 @@ class _PsychologistPracticeSettingsScreenState
                     height: 50,
                     child: FilledButton.icon(
                       key: const Key('savePracticeSettingsButton'),
-                      onPressed: () => _showNotice(
-                        'Los cambios se aplicarán cuando la agenda esté conectada.',
-                      ),
+                      onPressed: _idPsicologo == null || _guardando
+                          ? null
+                          : _guardarAgenda,
                       icon: const Icon(Icons.upload_outlined, size: 19),
-                      label: const Text('Actualizar Calendario y Tarifas'),
+                      label: Text(
+                        _guardando
+                            ? 'Guardando...'
+                            : 'Actualizar Calendario y Tarifas',
+                      ),
                       style: FilledButton.styleFrom(
                         backgroundColor: _settingsGreen,
                         foregroundColor: Colors.white,
@@ -323,10 +533,13 @@ class _PsychologistPracticeSettingsScreenState
                   ),
                   child: Row(
                     children: [
-                      const Expanded(
+                      // shortcut: `psicologo.tarifa_base` guarda un solo monto
+                      // sin moneda; los 40 USD son el valor de diseno y G10
+                      // (tabla `tarifa`) sigue pendiente.
+                      Expanded(
                         child: Text(
-                          '\$ 40 USD / 150.000 COP',
-                          style: TextStyle(
+                          '\$ 40 USD / ${_cop(_tarifaBase)} COP',
+                          style: const TextStyle(
                             color: _settingsInk,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -336,9 +549,7 @@ class _PsychologistPracticeSettingsScreenState
                       IconButton(
                         key: const Key('editStandardRateButton'),
                         tooltip: 'Editar tarifa particular',
-                        onPressed: () => _showNotice(
-                          'La edición de tarifas estará disponible al conectar el servicio de pagos.',
-                        ),
+                        onPressed: _editarTarifa,
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(
                           Icons.edit_outlined,

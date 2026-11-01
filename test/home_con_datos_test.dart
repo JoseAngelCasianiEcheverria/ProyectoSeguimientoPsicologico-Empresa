@@ -138,9 +138,21 @@ void main() {
     await abrir(tester, fake);
 
     expect(find.text('CITAS'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('summaryCitas')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('ALERTAS'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('summaryAlertas')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('sin citas, el encabezado no promete una consulta', (tester) async {

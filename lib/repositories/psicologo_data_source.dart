@@ -90,6 +90,21 @@ abstract interface class PsicologoDataSource {
 
   /// Tareas terapeuticas asignadas por el psicologo.
   Future<List<TareaRecomendada>> tareas(int idPsicologo);
+
+  /// Franjas disponibles futuras del psicologo.
+  Future<List<({DateTime inicio, DateTime fin})>> disponibilidadFutura(
+    int idPsicologo, {
+    int dias = 28,
+  });
+
+  /// Reemplaza la agenda futura sin tocar las citas ya reservadas.
+  Future<void> guardarDisponibilidad(
+    int idPsicologo,
+    List<({DateTime inicio, DateTime fin})> slots,
+  );
+
+  /// Guarda la tarifa base del psicologo.
+  Future<void> actualizarTarifaBase(int idPsicologo, num tarifa);
 }
 
 /// Resuelve que fuente de datos usa la app.

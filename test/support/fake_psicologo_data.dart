@@ -41,6 +41,12 @@ class FakePsicologoData implements PsicologoDataSource {
   /// Tareas terapeuticas que devuelve [tareas].
   List<TareaRecomendada> tareasDe;
 
+  /// Franjas que devuelve [disponibilidadFutura] y ultima agenda guardada.
+  List<({DateTime inicio, DateTime fin})> disponibilidad = const [];
+
+  /// Ultima tarifa que recibio [actualizarTarifaBase].
+  num? tarifaGuardada;
+
   /// Perfil que devuelve [perfil]. Se puede pasar otro para comprobar que el
   /// encabezado usa datos externos y no el nombre que esta escrito en el
   /// widget.
@@ -180,6 +186,38 @@ class FakePsicologoData implements PsicologoDataSource {
     if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
     if (fallaAlCargar) throw Exception('sin red');
     return List<TareaRecomendada>.of(tareasDe);
+  }
+
+  @override
+  Future<List<({DateTime inicio, DateTime fin})>> disponibilidadFutura(
+    int idPsicologo, {
+    int dias = 28,
+  }) async {
+    llamadas.add('disponibilidadFutura($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    return List<({DateTime inicio, DateTime fin})>.of(disponibilidad);
+  }
+
+  @override
+  Future<void> guardarDisponibilidad(
+    int idPsicologo,
+    List<({DateTime inicio, DateTime fin})> slots,
+  ) async {
+    llamadas.add('guardarDisponibilidad(${slots.length})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    disponibilidad = List<({DateTime inicio, DateTime fin})>.of(slots);
+  }
+
+  @override
+  Future<void> actualizarTarifaBase(int idPsicologo, num tarifa) async {
+    llamadas.add('actualizarTarifaBase($idPsicologo)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    tarifaGuardada = tarifa;
   }
 
   /// Mismo reparto que la base sembrada: cuatro citas y la inmediata es una

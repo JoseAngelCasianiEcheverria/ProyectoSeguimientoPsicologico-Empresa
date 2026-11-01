@@ -456,6 +456,135 @@ class PsicologoRepository implements PsicologoDataSource {
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 
+  /// Franjas disponibles del psicologo en los proximos [dias] dias.
+  ///
+  /// Se devuelven en UTC tal como las entrega la base. La pantalla las pasa
+  /// a hora de Colombia para saber que dias estan activos.
+  @override
+  Future<List<({DateTime inicio, DateTime fin})>> disponibilidadFutura(
+    int idPsicologo, {
+    int dias = 28,
+  }) async {
+    final cliente = await _cliente;
+    final ahora = DateTime.now().toUtc();
+    final hasta = ahora.add(Duration(days: dias));
+
+    final filas = await _enviar(() => cliente
+        .from('disponibilidad')
+        .select('fecha_hora_inicio, fecha_hora_fin')
+        .eq('id_psicologo', idPsicologo)
+        .eq('estado', 'DISPONIBLE')
+        .gte('fecha_hora_inicio', ahora.toIso8601String())
+        .lt('fecha_hora_inicio', hasta.toIso8601String())
+        .order('fecha_hora_inicio', ascending: true));
+
+    return [
+      for (final fila in filas)
+        (
+          inicio: DateTime.parse(fila['fecha_hora_inicio'] as String),
+          fin: DateTime.parse(fila['fecha_hora_fin'] as String),
+        ),
+    ];
+  }
+
+  /// Reemplaza la agenda futura del psicologo.
+  ///
+  /// No toca las franjas que ya tienen una cita activa: ni las borra ni las
+  /// duplica. Las demas franjas libres futuras se borran y se insertan las
+  /// que genera la pantalla.
+  @override
+  Future<void> guardarDisponibilidad(
+    int idPsicologo,
+    List<({DateTime inicio, DateTime fin})> slots,
+  ) async {
+    final cliente = await _cliente;
+    try {
+      final ahora = DateTime.now().toUtc();
+
+      final citas = await cliente
+          .from('cita')
+          .select('fecha_hora')
+          .eq('id_psicologo', idPsicologo)
+          .gte('fecha_hora', ahora.toIso8601String())
+          .inFilter('estado_cita', const ['PENDIENTE', 'CONFIRMADA']);
+      final reservados = {
+        for (final fila in citas)
+          DateTime.parse(fila['fecha_hora'] as String).toUtc(),
+      };
+
+      final libres = await cliente
+          .from('disponibilidad')
+          .select('id_disponibilidad, fecha_hora_inicio')
+          .eq('id_psicologo', idPsicologo)
+          .eq('estado', 'DISPONIBLE')
+          .gte('fecha_hora_inicio', ahora.toIso8601String());
+      final idsBorrar = [
+        for (final fila in libres)
+          if (!reservados.contains(
+            DateTime.parse(fila['fecha_hora_inicio'] as String).toUtc(),
+          ))
+            fila['id_disponibilidad'] as int,
+      ];
+
+      // shortcut: borrar e insertar no es atomico; si falla el insert quedan
+      // franjas libres borradas. Con volumen bajo se acepta; mover a un RPC
+      // transaccional cuando la agenda se comparta.
+      if (idsBorrar.isNotEmpty) {
+        await cliente
+            .from('disponibilidad')
+            .delete()
+            .inFilter('id_disponibilidad', idsBorrar);
+      }
+
+      final nuevas = [
+        for (final slot in slots)
+          if (!reservados.contains(slot.inicio.toUtc()))
+            {
+              'id_psicologo': idPsicologo,
+              'fecha_hora_inicio': slot.inicio.toIso8601String(),
+              'fecha_hora_fin': slot.fin.toIso8601String(),
+              'estado': 'DISPONIBLE',
+            },
+      ];
+      if (nuevas.isNotEmpty) {
+        await cliente.from('disponibilidad').insert(nuevas);
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo guardar la agenda (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
+  /// Guarda la tarifa base del psicologo.
+  ///
+  /// `psicologo` solo tiene una columna numerica, sin moneda ni tipo de
+  /// tarifa. La pantalla la interpreta como COP.
+  @override
+  Future<void> actualizarTarifaBase(int idPsicologo, num tarifa) async {
+    final cliente = await _cliente;
+    try {
+      final filas = await cliente
+          .from('psicologo')
+          .update({'tarifa_base': tarifa})
+          .eq('id_psicologo', idPsicologo)
+          .select('id_psicologo');
+      if (filas.isEmpty) {
+        throw const RepositoryException('No se pudo actualizar la tarifa.');
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo actualizar la tarifa (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
   /// Traduce el error de PostgREST a algo mostrable.
   Future<List<Map<String, dynamic>>> _enviar(
     Future<List<Map<String, dynamic>>> Function() accion,

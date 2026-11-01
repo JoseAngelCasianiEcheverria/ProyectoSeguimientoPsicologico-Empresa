@@ -374,6 +374,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
       children: [
         Expanded(
           child: _SummaryCard(
+            key: const Key('summaryCitas'),
             icon: Icons.calendar_month_outlined,
             label: 'CITAS',
             value: _cargando ? '--' : '$citasHoy',
@@ -384,6 +385,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: _SummaryCard(
+            key: const Key('summaryAlertas'),
             icon: Icons.warning_amber_rounded,
             label: 'ALERTAS',
             value: _cargando ? '--' : '$alertasAbiertas',
@@ -394,6 +396,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         const SizedBox(width: 8),
         const Expanded(
           child: _SummaryCard(
+            key: Key('summaryTests'),
             icon: Icons.task_alt_rounded,
             label: 'TESTS',
             value: '--',
@@ -1146,6 +1149,7 @@ class _DateCard extends StatelessWidget {
 
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
