@@ -7,6 +7,7 @@ import 'package:mindjora_clinica/models/perfil_psicologo.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/app_input.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
@@ -128,17 +129,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
     }
   }
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.textPrimary,
-        ),
-      );
-  }
+  void _showNotice(String message) => mostrarAviso(context, message);
 
   bool _validar() {
     final nombre = _nombre.text.trim();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
 
 const _settingsPage = Color(0xFFF8F9F6);
 const _settingsInk = Color(0xFF25343D);
@@ -125,17 +126,8 @@ class _PsychologistPracticeSettingsScreenState
     ('S-D', 'Sábado & Domingo', 'Desactivado · Período de descanso'),
   ];
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _settingsInk,
-        ),
-      );
-  }
+  void _showNotice(String message) =>
+      mostrarAviso(context, message, color: _settingsInk);
 
   @override
   void initState() {

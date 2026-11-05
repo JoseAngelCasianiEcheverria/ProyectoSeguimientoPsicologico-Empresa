@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
+import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
 
 import 'core/iniciales.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/perfil_psicologo.dart';
-import 'repositories/psicologo_data_source.dart';
 
 const _page = Color(0xFFF8F9F6);
 const _ink = Color(0xFF202A2A);
@@ -111,17 +112,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _ink,
-        ),
-      );
-  }
+  void _showNotice(String message) =>
+      mostrarAviso(context, message, color: _ink);
 
   void _openPracticeSettings() {
     Navigator.of(context).push(

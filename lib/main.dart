@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
 import 'package:mindjora_clinica/theme/app_theme.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -56,17 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.textPrimary,
-        ),
-      );
-  }
+  void _showNotice(String message) => mostrarAviso(context, message);
 
   bool _entrando = false;
 
@@ -476,7 +466,7 @@ class _PrivacyNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const CustomPaint(
-      painter: _DashedBorderPainter(color: AppColors.border),
+      painter: DashedRectPainter(color: AppColors.border),
       child: Padding(
         padding: EdgeInsets.all(16),
         child: Row(
@@ -518,39 +508,6 @@ class _PrivacyNotice extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    const dashLength = 5.0;
-    const gapLength = 4.0;
-
-    for (var x = 0.0; x < size.width; x += dashLength + gapLength) {
-      final endX = math.min(x + dashLength, size.width);
-      canvas
-        ..drawLine(Offset(x, 0), Offset(endX, 0), paint)
-        ..drawLine(Offset(x, size.height), Offset(endX, size.height), paint);
-    }
-    for (var y = 0.0; y < size.height; y += dashLength + gapLength) {
-      final endY = math.min(y + dashLength, size.height);
-      canvas
-        ..drawLine(Offset(0, y), Offset(0, endY), paint)
-        ..drawLine(Offset(size.width, y), Offset(size.width, endY), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _FieldLabel extends StatelessWidget {

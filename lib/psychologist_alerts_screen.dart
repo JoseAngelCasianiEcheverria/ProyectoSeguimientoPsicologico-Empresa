@@ -7,6 +7,7 @@ import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/tarea.dart';
 import 'repositories/psicologo_data_source.dart';
+import 'shared/avisos.dart';
 
 const _page = Color(0xFFF7F8F5);
 const _ink = Color(0xFF28353E);
@@ -125,15 +126,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
 
   void _mostrarAviso(String mensaje) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(mensaje),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _ink,
-        ),
-      );
+    mostrarAviso(context, mensaje, color: _ink);
   }
 
   // ---------------------------------------------------------------------------
