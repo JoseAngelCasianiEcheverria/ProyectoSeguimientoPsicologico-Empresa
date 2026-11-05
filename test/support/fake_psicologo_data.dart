@@ -1,5 +1,6 @@
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
+import 'package:mindjora_clinica/models/ficha_clinica.dart';
 import 'package:mindjora_clinica/models/perfil_psicologo.dart';
 import 'package:mindjora_clinica/models/tarea.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
@@ -142,6 +143,26 @@ class FakePsicologoData implements PsicologoDataSource {
       fechaAlerta: alerta.fechaAlerta,
       nombrePaciente: alerta.nombrePaciente,
     );
+  }
+
+  /// Ficha por cita. Vacia si la cita no tiene nota todavia.
+  final Map<int, FichaClinica> fichas = <int, FichaClinica>{};
+
+  @override
+  Future<FichaClinica?> fichaDeCita(int idCita) async {
+    llamadas.add('fichaDeCita($idCita)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    return fichas[idCita];
+  }
+
+  @override
+  Future<void> guardarFicha(FichaClinica ficha) async {
+    llamadas.add('guardarFicha(${ficha.idCita})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    fichas[ficha.idCita] = ficha;
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
+import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
@@ -165,6 +166,14 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     } finally {
       if (mounted) setState(() => _cambiandoCita = null);
     }
+  }
+
+  void _openFicha(Cita cita) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PsychologistClinicalRecordScreen(cita: cita),
+      ),
+    );
   }
 
   void _openPracticeSettings() {
@@ -590,7 +599,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const Key('quickRecordButton'),
-            onPressed: () => _showNotice('Ficha rapida de $nombre.'),
+            onPressed: () => _openFicha(cita),
             icon: const Icon(Icons.description_outlined, size: 18),
             label: const Text('Ficha Rapida'),
             style: OutlinedButton.styleFrom(
@@ -673,6 +682,9 @@ List<Cita> get _citasDelDiaSeleccionado {
                 : null,
             onCancelar: cita.estado.ocupaSlot
                 ? () => _cambiarEstadoCita(cita, EstadoCita.cancelada)
+                : null,
+            onVerFicha: cita.estado == EstadoCita.completada
+                ? () => _openFicha(cita)
                 : null,
           ),
           const SizedBox(height: 8),
@@ -1364,6 +1376,7 @@ class _AgendaTile extends StatelessWidget {
     this.onConfirmar,
     this.onCompletar,
     this.onCancelar,
+    this.onVerFicha,
   });
 
   final String time;
@@ -1383,9 +1396,13 @@ class _AgendaTile extends StatelessWidget {
   final VoidCallback? onConfirmar;
   final VoidCallback? onCompletar;
   final VoidCallback? onCancelar;
+  final VoidCallback? onVerFicha;
 
   bool get _tieneAcciones =>
-      onConfirmar != null || onCompletar != null || onCancelar != null;
+      onConfirmar != null ||
+      onCompletar != null ||
+      onCancelar != null ||
+      onVerFicha != null;
 
   @override
   Widget build(BuildContext context) {
@@ -1540,7 +1557,18 @@ class _AgendaTile extends StatelessWidget {
                 label: const Text('Completar'),
                 style: estilo,
               )
-            : null;
+            : onVerFicha != null
+                ? OutlinedButton.icon(
+                    onPressed: onVerFicha,
+                    icon: const Icon(Icons.description_outlined, size: 15),
+                    label: const Text('Ver ficha'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _blue,
+                      side: const BorderSide(color: _line),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  )
+                : null;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,

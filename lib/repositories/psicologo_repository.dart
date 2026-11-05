@@ -6,6 +6,7 @@ import '../core/join_reader.dart';
 import '../core/supabase_client.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
+import '../models/ficha_clinica.dart';
 import '../models/perfil_psicologo.dart';
 import '../models/tarea.dart';
 import 'psicologo_data_source.dart';
@@ -351,6 +352,78 @@ class PsicologoRepository implements PsicologoDataSource {
     } on PostgrestException catch (e) {
       throw RepositoryException(
         'No se pudo actualizar la cita (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
+  /// Ficha clinica de la cita, o `null` si no existe.
+  ///
+  /// `maybeSingle` fuera de `_enviar` porque su tipo es `Future<Map?>` y no
+  /// `Future<List<Map>>`. Un error de columna faltante (42703) se propaga:
+  /// significa que la migracion 18 no esta aplicada y el usuario tiene que
+  /// saberlo, no ver una ficha vacia que parece un bug de guardado.
+  @override
+  Future<FichaClinica?> fichaDeCita(int idCita) async {
+    final cliente = await _cliente;
+    Map<String, dynamic>? fila;
+    try {
+      fila = await cliente
+          .from('nota_clinica')
+          .select(
+            'id_cita, notas, diagnostico_definitivo, plan_terapeutico, '
+            'actualizado_en',
+          )
+          .eq('id_cita', idCita)
+          .maybeSingle();
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        e.code == '42P01' || e.code == '42703'
+            ? 'Falta la tabla de la ficha clinica (migracion 18).'
+            : 'No se pudo leer la ficha clinica (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+    return fila == null ? null : FichaClinica.desdeFila(fila);
+  }
+
+  /// Crea o actualiza la ficha de una cita.
+  ///
+  /// `upsert` sobre `id_cita` (columna unica): la primera vez inserta, las
+  /// siguientes actualizan. El `select` distingue "guardado" de "la RLS dejo
+  /// el write en cero filas".
+  @override
+  Future<void> guardarFicha(FichaClinica ficha) async {
+    final cliente = await _cliente;
+    try {
+      final filas = await cliente
+          .from('nota_clinica')
+          .upsert(
+            {
+              'id_cita': ficha.idCita,
+              'notas': ficha.notas,
+              'diagnostico_definitivo': ficha.diagnosticoDefinitivo,
+              'plan_terapeutico': ficha.planTerapeutico,
+              'actualizado_en': DateTime.now().toUtc().toIso8601String(),
+            },
+            onConflict: 'id_cita',
+          )
+          .select('id_cita');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo guardar la ficha: la cuenta no tiene permiso sobre esa '
+          'cita.',
+        );
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        e.code == '42P01' || e.code == '42703'
+            ? 'Falta la tabla de la ficha clinica (migracion 18).'
+            : 'No se pudo guardar la ficha (${e.code ?? 'sin codigo'}).',
         esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
       );
     }

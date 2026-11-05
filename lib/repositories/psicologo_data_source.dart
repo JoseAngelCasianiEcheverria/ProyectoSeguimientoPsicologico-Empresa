@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/alerta.dart';
 import '../models/cita.dart';
+import '../models/ficha_clinica.dart';
 import '../models/perfil_psicologo.dart';
 import '../models/tarea.dart';
 import 'psicologo_repository.dart';
@@ -71,6 +72,12 @@ abstract interface class PsicologoDataSource {
     DateTime? hasta,
     bool soloPendientes = false,
   });
+
+  /// Ficha clinica de una cita, o `null` si todavia no se escribio.
+  Future<FichaClinica?> fichaDeCita(int idCita);
+
+  /// Guarda (crea o actualiza) la ficha de una cita.
+  Future<void> guardarFicha(FichaClinica ficha);
 
   /// Alertas clinicas.
   Future<List<Alerta>> alertas(int idPsicologo, {bool soloAbiertas = true});
