@@ -374,6 +374,106 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
   });
+
+  // --- Ciclo de vida de la cita --------------------------------------------
+
+  Cita citaDeHoy(int id, EstadoCita estado, {String nombre = 'Paciente'}) {
+    return Cita(
+      id: id,
+      idPaciente: id,
+      idPsicologo: 19,
+      fechaHora: DateUtils.dateOnly(DateTime.now())
+          .add(const Duration(hours: 12)),
+      estado: estado,
+      modalidad: TipoModalidad.presencial,
+      motivoConsulta: 'Consulta',
+      nombrePaciente: nombre,
+    );
+  }
+
+  testWidgets('confirmar una cita pendiente escribe en la base',
+      (tester) async {
+    final fuente = FakePsicologoData(
+      citas: <Cita>[citaDeHoy(70, EstadoCita.pendiente)],
+    );
+    await abrir(tester, fuente);
+
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    expect(fuente.llamadas, contains('cambiarEstadoCita(70, CONFIRMADA)'));
+    expect(fuente.citas.first.estado, EstadoCita.confirmada);
+    expect(find.text('Completar'), findsOneWidget);
+  });
+
+  testWidgets('completar una cita confirmada escribe en la base',
+      (tester) async {
+    final fuente = FakePsicologoData(
+      citas: <Cita>[citaDeHoy(71, EstadoCita.confirmada)],
+    );
+    await abrir(tester, fuente);
+
+    await tester.tap(find.text('Completar'));
+    await tester.pumpAndSettle();
+
+    expect(fuente.llamadas, contains('cambiarEstadoCita(71, COMPLETADA)'));
+    expect(fuente.citas.first.estado, EstadoCita.completada);
+  });
+
+  testWidgets('cancelar pide confirmacion y no escribe si se vuelve',
+      (tester) async {
+    final fuente = FakePsicologoData(
+      citas: <Cita>[citaDeHoy(72, EstadoCita.confirmada)],
+    );
+    await abrir(tester, fuente);
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar cita').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Volver'), findsOneWidget);
+    await tester.tap(find.text('Volver'));
+    await tester.pumpAndSettle();
+
+    expect(fuente.citas.first.estado, EstadoCita.confirmada);
+    expect(
+      fuente.llamadas.any((c) => c.startsWith('cambiarEstadoCita')),
+      isFalse,
+    );
+  });
+
+  testWidgets('cancelar con confirmacion escribe CANCELADA', (tester) async {
+    final fuente = FakePsicologoData(
+      citas: <Cita>[citaDeHoy(73, EstadoCita.confirmada)],
+    );
+    await abrir(tester, fuente);
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar cita').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancelar cita'));
+    await tester.pumpAndSettle();
+
+    expect(fuente.llamadas, contains('cambiarEstadoCita(73, CANCELADA)'));
+    expect(fuente.citas.first.estado, EstadoCita.cancelada);
+  });
+
+  testWidgets('si el guardado falla, muestra el error y no recarga',
+      (tester) async {
+    final fuente = FakePsicologoData(
+      citas: <Cita>[citaDeHoy(74, EstadoCita.pendiente)],
+      errorAlGuardar: 'Sin permiso sobre la cita.',
+    );
+    await abrir(tester, fuente);
+
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin permiso sobre la cita.'), findsOneWidget);
+    expect(fuente.citas.first.estado, EstadoCita.pendiente);
+  });
 }
 
 

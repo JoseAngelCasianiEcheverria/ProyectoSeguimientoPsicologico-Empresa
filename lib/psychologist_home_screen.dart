@@ -46,6 +46,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   bool _cargando = true;
   String? _error;
 
+  /// Id de la cita cuyo estado se esta guardando, si hay una en curso.
+  int? _cambiandoCita;
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +117,55 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
 
   void _showNotice(String message) =>
       mostrarAviso(context, message, color: _ink);
+
+  /// Confirmar, completar o cancelar una cita.
+  ///
+  /// Cancelar pide confirmacion: es la unica transicion que no se deshace
+  /// desde la app. Despues de escribir se recarga la agenda para que el
+  /// estado mostrado sea el de la base y no el que se supuso.
+  Future<void> _cambiarEstadoCita(Cita cita, EstadoCita estado) async {
+    if (estado == EstadoCita.cancelada) {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (contexto) => AlertDialog(
+          title: const Text('Cancelar cita'),
+          content: Text(
+            '¿Cancelar la cita de ${cita.nombrePaciente ?? 'el paciente'} '
+            'a las ${_hora(cita.fechaHora)}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(contexto, false),
+              child: const Text('Volver'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(contexto, true),
+              child: const Text('Cancelar cita'),
+            ),
+          ],
+        ),
+      );
+      if (confirmado != true || !mounted) return;
+    }
+
+    setState(() => _cambiandoCita = cita.id);
+    try {
+      await PsicologoData.resolver().cambiarEstadoCita(cita.id, estado);
+      if (!mounted) return;
+      _showNotice(switch (estado) {
+        EstadoCita.confirmada => 'Cita confirmada.',
+        EstadoCita.completada => 'Cita marcada como realizada.',
+        EstadoCita.cancelada => 'Cita cancelada.',
+        EstadoCita.pendiente => 'Cita marcada como pendiente.',
+      });
+      await _cargar();
+    } on RepositoryException catch (e) {
+      if (!mounted) return;
+      _showNotice(e.message);
+    } finally {
+      if (mounted) setState(() => _cambiandoCita = null);
+    }
+  }
 
   void _openPracticeSettings() {
     Navigator.of(context).push(
@@ -612,14 +664,15 @@ List<Cita> get _citasDelDiaSeleccionado {
             statusText: _textoEstado(cita),
             statusIcon: _iconoEstado(cita),
             statusColor: cita.estado == EstadoCita.cancelada ? _rust : _green,
-            // El recordatorio solo tiene sentido para lo que aun no ocurrio y
-            // no se ha cerrado. Para una cita completada o cancelada no tiene
-            // a quien avisarle.
-            actionLabel: cita.estado == EstadoCita.pendiente ? 'Recordatorio' : null,
-            onAction: cita.estado == EstadoCita.pendiente
-                ? () => _showNotice(
-                      'Recordatorio enviado a ${cita.nombrePaciente ?? 'el paciente'}.',
-                    )
+            ocupada: _cambiandoCita == cita.id,
+            onConfirmar: cita.estado == EstadoCita.pendiente
+                ? () => _cambiarEstadoCita(cita, EstadoCita.confirmada)
+                : null,
+            onCompletar: cita.estado == EstadoCita.confirmada
+                ? () => _cambiarEstadoCita(cita, EstadoCita.completada)
+                : null,
+            onCancelar: cita.estado.ocupaSlot
+                ? () => _cambiarEstadoCita(cita, EstadoCita.cancelada)
                 : null,
           ),
           const SizedBox(height: 8),
@@ -630,7 +683,9 @@ List<Cita> get _citasDelDiaSeleccionado {
 
   /// Texto de estado que aparece bajo la cita.
   String _textoEstado(Cita cita) => switch (cita.estado) {
-        EstadoCita.completada => 'Notas clinicas guardadas',
+        // Todavia no existe la ficha clinica (RF11): no se puede afirmar que
+        // haya notas guardadas.
+        EstadoCita.completada => 'Realizada',
         EstadoCita.cancelada => 'Cita cancelada',
         EstadoCita.confirmada =>
           '${cita.modalidad.etiqueta} • Listo para iniciar',
@@ -1305,8 +1360,10 @@ class _AgendaTile extends StatelessWidget {
     this.statusText,
     this.statusColor,
     this.statusIcon,
-    this.actionLabel,
-    this.onAction,
+    this.ocupada = false,
+    this.onConfirmar,
+    this.onCompletar,
+    this.onCancelar,
   });
 
   final String time;
@@ -1320,8 +1377,15 @@ class _AgendaTile extends StatelessWidget {
   final String? statusText;
   final Color? statusColor;
   final IconData? statusIcon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+
+  /// `true` mientras se guarda el estado de esta cita: deshabilita acciones.
+  final bool ocupada;
+  final VoidCallback? onConfirmar;
+  final VoidCallback? onCompletar;
+  final VoidCallback? onCancelar;
+
+  bool get _tieneAcciones =>
+      onConfirmar != null || onCompletar != null || onCancelar != null;
 
   @override
   Widget build(BuildContext context) {
@@ -1417,20 +1481,10 @@ class _AgendaTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (actionLabel != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: onAction,
-                  icon: const Icon(Icons.send_outlined, size: 14),
-                  label: Text(actionLabel!),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _blue,
-                    side: const BorderSide(color: _line),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
-              ),
+          ],
+          if (_tieneAcciones) ...[
+            const Divider(height: 18, color: _line),
+            _acciones(),
           ],
         ],
       ),
@@ -1461,6 +1515,60 @@ class _AgendaTile extends StatelessWidget {
       label: tag,
       foreground: tagColor,
       background: tagColor == _green ? _greenSoft : const Color(0xFFF4F5F2),
+    );
+  }
+
+  /// Accion principal segun el estado, mas cancelar en el menu de desborde.
+  Widget _acciones() {
+    final estilo = OutlinedButton.styleFrom(
+      foregroundColor: _green,
+      side: BorderSide(color: _green.withValues(alpha: .5)),
+      visualDensity: VisualDensity.compact,
+    );
+
+    final principal = onConfirmar != null
+        ? OutlinedButton.icon(
+            onPressed: ocupada ? null : onConfirmar,
+            icon: const Icon(Icons.check_rounded, size: 15),
+            label: const Text('Confirmar'),
+            style: estilo,
+          )
+        : onCompletar != null
+            ? OutlinedButton.icon(
+                onPressed: ocupada ? null : onCompletar,
+                icon: const Icon(Icons.task_alt_rounded, size: 15),
+                label: const Text('Completar'),
+                style: estilo,
+              )
+            : null;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        if (ocupada)
+          const Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ?principal,
+        if (onCancelar != null)
+          PopupMenuButton<String>(
+            enabled: !ocupada,
+            tooltip: 'Más acciones',
+            onSelected: (_) => onCancelar!(),
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'cancelar',
+                child: Text('Cancelar cita'),
+              ),
+            ],
+            icon: const Icon(Icons.more_horiz_rounded, color: _blue, size: 20),
+          ),
+      ],
     );
   }
 }

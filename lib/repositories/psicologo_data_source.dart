@@ -75,6 +75,12 @@ abstract interface class PsicologoDataSource {
   /// Alertas clinicas.
   Future<List<Alerta>> alertas(int idPsicologo, {bool soloAbiertas = true});
 
+  /// Cambia el estado de una cita.
+  ///
+  /// La base ya lo permite (`cita_update` y `GRANT UPDATE`): no hay RLS nueva.
+  /// Lanza [RepositoryException] si la RLS deja el UPDATE en cero filas.
+  Future<void> cambiarEstadoCita(int idCita, EstadoCita estado);
+
   /// Cambia el estado de una alerta: `ATENDIDA` o `DESCARTADA`.
   ///
   /// Es la unica escritura que hace la app sobre `alerta`. No existe ninguna

@@ -145,6 +145,27 @@ class FakePsicologoData implements PsicologoDataSource {
   }
 
   @override
+  Future<void> cambiarEstadoCita(int idCita, EstadoCita estado) async {
+    llamadas.add('cambiarEstadoCita($idCita, ${estado.valorBase})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    final indice = citas.indexWhere((c) => c.id == idCita);
+    if (indice < 0) throw Exception('no existe la cita $idCita');
+    final cita = citas[indice];
+    citas[indice] = Cita(
+      id: cita.id,
+      idPaciente: cita.idPaciente,
+      idPsicologo: cita.idPsicologo,
+      fechaHora: cita.fechaHora,
+      estado: estado,
+      modalidad: cita.modalidad,
+      motivoConsulta: cita.motivoConsulta,
+      nombrePaciente: cita.nombrePaciente,
+    );
+  }
+
+  @override
   Future<void> actualizarNombre(int idPsicologo, String nombre) async {
     llamadas.add('actualizarNombre($idPsicologo)');
     if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);

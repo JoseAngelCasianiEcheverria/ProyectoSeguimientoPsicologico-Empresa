@@ -327,6 +327,35 @@ class PsicologoRepository implements PsicologoDataSource {
     return aFilasPlanas(datos).map(Cita.desdeFila).toList(growable: false);
   }
 
+  /// Cambia el estado de una cita: confirmar, completar o cancelar.
+  ///
+  /// `select` despues del update: si la RLS no deja tocar la fila, PostgREST
+  /// responde 200 con cero filas y sin error, y la app diria "confirmada"
+  /// mientras la cita sigue pendiente.
+  @override
+  Future<void> cambiarEstadoCita(int idCita, EstadoCita estado) async {
+    final cliente = await _cliente;
+    try {
+      final filas = await cliente
+          .from('cita')
+          .update({'estado_cita': estado.valorBase})
+          .eq('id_cita', idCita)
+          .select('id_cita');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo actualizar la cita: la cuenta no tiene permiso sobre ella.',
+        );
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo actualizar la cita (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
   /// Alertas de un psicologo, con la paciente de cada una.
   ///
   /// `id_psicologo` puede venir nulo en la fila cuando el trigger no pudo
