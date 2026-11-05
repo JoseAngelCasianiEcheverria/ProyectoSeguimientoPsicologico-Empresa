@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
+import 'package:mindjora_clinica/psychologist_notifications_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
@@ -166,6 +167,14 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     } finally {
       if (mounted) setState(() => _cambiandoCita = null);
     }
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const PsychologistNotificationsScreen(),
+      ),
+    );
   }
 
   void _openFicha(Cita cita) {
@@ -350,6 +359,23 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                 style: const TextStyle(color: _muted, fontSize: 13),
               ),
             ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          key: const Key('openNotificationsButton'),
+          tooltip: 'Notificaciones',
+          onPressed: _openNotifications,
+          icon: Badge(
+            isLabelVisible: _alertasAbiertas > 0,
+            label: Text('$_alertasAbiertas'),
+            child: const Icon(Icons.notifications_none_rounded, color: _blue),
+          ),
+          style: IconButton.styleFrom(
+            side: const BorderSide(color: _line),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(7),
+            ),
           ),
         ),
         const SizedBox(width: 8),
