@@ -508,3 +508,24 @@ antes de maquetar evita rehacer pantallas.
 | 7 | Alturas fijas de hasta 2100 dp | `CustomScrollView` con `SliverAppBar` y `Scaffold.bottomNavigationBar` |
 | 8 | El CSS declara un filtro de fondo "minimamente compatible con navegador" | No portar ese aviso. En Flutter no aplica |
 | 9 | La vista `17_ma` usa dos fondos distintos en raiz y en contenido | Unificar a `#F4F5F2` |
+---
+
+## 12. Estado de implementacion (2026-11-05)
+
+Portal del psicologo en la rama `frontend`:
+
+- Login real con guardia de rol, recuperacion de acceso por correo y 2FA deshabilitado
+  con texto honesto.
+- Ciclo de vida de la cita operativo: confirmar, completar y cancelar con confirmacion.
+- Ficha clinica RF11 en la tabla nueva `nota_clinica` (migracion 18), por cita.
+- Centro de notificaciones in-app `18_ce` con alertas, citas de 48 horas y
+  seguimiento critico. Sin push ni estado de leida.
+- Acciones sin respaldo retiradas: sala virtual, sobre-cupo, agregar franja y contador
+  de cupos sociales.
+
+Pendiente de base de datos: aplicar las migraciones 16 (foto de perfil), 17 (agenda
+persistente) y 18 (nota clinica) en el SQL Editor. El codigo las maneja con mensajes
+de error claros mientras falten.
+
+Fuera de alcance segun la seccion 7.2: Google Calendar y Meet, push reales, tabla
+`tarifa` multiple y migracion completa de colores a tokens.
