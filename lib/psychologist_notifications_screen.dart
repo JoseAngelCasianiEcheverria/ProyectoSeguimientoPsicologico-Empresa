@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
+import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -59,6 +62,13 @@ class _PsychologistNotificationsScreenState
                 '${alerta.nombrePaciente ?? 'Paciente'}',
             detalle: alerta.motivo,
             color: AppSemanticColors.criticalFg,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PsychologistAlertsScreen(),
+                ),
+              );
+            },
           ),
         for (final cita in citas.where((c) => c.estado.ocupaSlot))
           _Aviso(
@@ -67,6 +77,13 @@ class _PsychologistNotificationsScreenState
             titulo: 'Cita · ${cita.nombrePaciente ?? 'Paciente'}',
             detalle: '${_hora(cita.fechaHora)} · ${cita.modalidad.etiqueta}',
             color: AppColors.inkBlue,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PsychologistClinicalRecordScreen(cita: cita),
+                ),
+              );
+            },
           ),
         for (final registro in seguimiento.where((s) => s.esCritico))
           _Aviso(
@@ -77,6 +94,12 @@ class _PsychologistNotificationsScreenState
                 '${registro.comentarios == null ? '' : ' · ${registro.comentarios}'}',
             color: AppSemanticColors.warningFg,
             conHora: false,
+            onTap: () {
+              mostrarAviso(
+                context,
+                'Seguimiento diario del paciente ${registro.idPaciente}: ?nimo ${registro.nivelAnimo ?? '--'}/100.',
+              );
+            },
           ),
       ]..sort((a, b) => b.fecha.compareTo(a.fecha));
 
@@ -258,6 +281,7 @@ class _Aviso {
     required this.detalle,
     required this.color,
     this.conHora = true,
+    this.onTap,
   });
 
   final DateTime fecha;
@@ -268,6 +292,7 @@ class _Aviso {
 
   /// Las citas y alertas llevan hora; un registro diario es solo una fecha.
   final bool conHora;
+  final VoidCallback? onTap;
 }
 
 class _TarjetaAviso extends StatelessWidget {
@@ -283,6 +308,7 @@ class _TarjetaAviso extends StatelessWidget {
             '${aviso.fecha.month.toString().padLeft(2, '0')}';
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
+      onTap: aviso.onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -300,12 +326,19 @@ class _TarjetaAviso extends StatelessWidget {
               ],
             ),
           ),
+          if (aviso.onTap != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textSecondaryAlt2,
+              size: 20,
+            ),
+          ],
         ],
       ),
     );
   }
 }
-
 class _Contador extends StatelessWidget {
   const _Contador({
     required this.valor,

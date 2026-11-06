@@ -43,10 +43,34 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   /// Id de la cita cuyo estado se esta guardando, si hay una en curso.
   int? _cambiandoCita;
 
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _agendaKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToAgenda() {
+    final contexto = _agendaKey.currentContext;
+    if (contexto != null) {
+      Scrollable.ensureVisible(
+        contexto,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  void _openTestsInfo() {
+    _showNotice('Panel de evaluaciones: no hay tests psicometricos pendientes.');
   }
 
   Future<void> _cargar() async {
@@ -229,7 +253,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 24, 18, 32),
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),
@@ -264,6 +289,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   _buildNextAppointment(),
                   const SizedBox(height: 22),
                   _SectionHeading(
+                    key: _agendaKey,
                     title: _selectedDayOffset == 0
                         ? 'Agenda de Hoy'
                         : 'Agenda del ${_weekdayNames[(_today.weekday - 1 + _selectedDayOffset) % 7].toLowerCase()}',
@@ -375,9 +401,10 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             child: const Icon(Icons.notifications_none_rounded, color: AppColors.inkBlue),
           ),
           style: IconButton.styleFrom(
+            minimumSize: const Size(44, 44),
             side: const BorderSide(color: AppColors.border),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
@@ -388,9 +415,10 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           onPressed: _cargar,
           icon: const Icon(Icons.sync_rounded, color: AppColors.inkBlue),
           style: IconButton.styleFrom(
+            minimumSize: const Size(44, 44),
             side: const BorderSide(color: AppColors.border),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         ),
@@ -462,6 +490,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             value: _cargando ? '--' : '$citasHoy',
             subtitle: 'Proximos dias',
             color: AppColors.brand,
+            onTap: _scrollToAgenda,
           ),
         ),
         const SizedBox(width: 8),
@@ -473,17 +502,19 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             value: _cargando ? '--' : '$alertasAbiertas',
             subtitle: 'Preventiva activa',
             color: AppSemanticColors.criticalFg,
+            onTap: _openAlerts,
           ),
         ),
         const SizedBox(width: 8),
-        const Expanded(
+        Expanded(
           child: _SummaryCard(
-            key: Key('summaryTests'),
+            key: const Key('summaryTests'),
             icon: Icons.task_alt_rounded,
             label: 'TESTS',
             value: '--',
             subtitle: 'Completados',
             color: AppColors.brand,
+            onTap: _openTestsInfo,
           ),
         ),
       ],
@@ -1210,6 +1241,7 @@ class _SummaryCard extends StatelessWidget {
     required this.value,
     required this.subtitle,
     required this.color,
+    this.onTap,
   });
 
   final IconData icon;
@@ -1217,16 +1249,17 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final String subtitle;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final contenido = Container(
       constraints: const BoxConstraints(minHeight: 96),
       padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: AppColors.border, width: 1.2),
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1247,6 +1280,14 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onTap != null) ...[
+                const Spacer(),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 10,
+                  color: color.withValues(alpha: .6),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 3),
@@ -1264,11 +1305,24 @@ class _SummaryCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: color == AppSemanticColors.criticalFg ? AppSemanticColors.criticalFg : AppColors.textSecondaryAlt2,
+              color: color == AppSemanticColors.criticalFg
+                  ? AppSemanticColors.criticalFg
+                  : AppColors.textSecondaryAlt2,
               fontSize: 12,
             ),
           ),
         ],
+      ),
+    );
+
+    if (onTap == null) return contenido;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: contenido,
       ),
     );
   }
@@ -1276,6 +1330,7 @@ class _SummaryCard extends StatelessWidget {
 
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading({
+    super.key,
     required this.title,
     this.trailing,
     this.icon,
