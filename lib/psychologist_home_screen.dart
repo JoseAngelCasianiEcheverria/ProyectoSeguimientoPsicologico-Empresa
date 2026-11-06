@@ -11,16 +11,8 @@ import 'core/iniciales.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/perfil_psicologo.dart';
+import 'theme/tokens.dart';
 
-const _page = Color(0xFFF8F9F6);
-const _ink = Color(0xFF202A2A);
-const _muted = Color(0xFF506676);
-const _line = Color(0xFFD2D8D2);
-const _blue = Color(0xFF405E78);
-const _green = Color(0xFF356B5D);
-const _greenSoft = Color(0xFFEAF1ED);
-const _rust = Color(0xFF9A614E);
-const _rustSoft = Color(0xFFF5EFEC);
 
 class PsychologistHomeScreen extends StatefulWidget {
   const PsychologistHomeScreen({super.key, this.onLogout});
@@ -118,7 +110,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
 
   void _showNotice(String message) =>
-      mostrarAviso(context, message, color: _ink);
+      mostrarAviso(context, message, color: AppColors.textPrimary);
 
   /// Confirmar, completar o cancelar una cita.
   ///
@@ -234,7 +226,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 24, 18, 32),
@@ -264,8 +256,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                         ? null
                         : _Tag(
                             label: _etiquetaCuentaAtras(_proximaCita!),
-                            foreground: _blue,
-                            background: const Color(0xFFE7ECEF),
+                            foreground: AppColors.inkBlue,
+                            background: AppColors.backgroundSoft,
                           ),
                   ),
                   const SizedBox(height: 10),
@@ -279,7 +271,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                     // Sale de los datos.
                     trailing: Text(
                       _cargando ? '' : _textoPacientesAgenda,
-                      style: const TextStyle(color: _muted, fontSize: 13),
+                      style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
                     ),
                     serif: true,
                   ),
@@ -296,8 +288,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                             label: _alertasAbiertas == 1
                                 ? '1 Activa'
                                 : '$_alertasAbiertas Activas',
-                            foreground: _rust,
-                            background: _rustSoft,
+                            foreground: AppSemanticColors.criticalFg,
+                            background: AppSemanticColors.criticalBg,
                           ),
                     serif: true,
                   ),
@@ -334,7 +326,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             customBorder: const CircleBorder(),
             child: _Avatar(
               initials: iniciales,
-              background: const Color(0xFFE7EAE5),
+              background: AppColors.backgroundSoft,
               size: 54,
               fotoUrl: perfil?.fotoUrl,
             ),
@@ -352,7 +344,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   Text(
                     nombre ?? 'Cargando perfil...',
                     style: const TextStyle(
-                      color: _ink,
+                      color: AppColors.textPrimary,
                       fontSize: 22,
                       height: 1.15,
                       fontWeight: FontWeight.w700,
@@ -367,7 +359,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               const SizedBox(height: 4),
               Text(
                 perfil?.descripcion ?? '',
-                style: const TextStyle(color: _muted, fontSize: 13),
+                style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
               ),
             ],
           ),
@@ -380,10 +372,10 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           icon: Badge(
             isLabelVisible: _alertasAbiertas > 0,
             label: Text('$_alertasAbiertas'),
-            child: const Icon(Icons.notifications_none_rounded, color: _blue),
+            child: const Icon(Icons.notifications_none_rounded, color: AppColors.inkBlue),
           ),
           style: IconButton.styleFrom(
-            side: const BorderSide(color: _line),
+            side: const BorderSide(color: AppColors.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(7),
             ),
@@ -394,9 +386,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           key: const Key('refreshAgendaButton'),
           tooltip: 'Actualizar agenda',
           onPressed: _cargar,
-          icon: const Icon(Icons.sync_rounded, color: _blue),
+          icon: const Icon(Icons.sync_rounded, color: AppColors.inkBlue),
           style: IconButton.styleFrom(
-            side: const BorderSide(color: _line),
+            side: const BorderSide(color: AppColors.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(7),
             ),
@@ -429,7 +421,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               ),
             ),
           ],
-                child: const Icon(Icons.more_vert_rounded, color: _blue),
+                child: const Icon(Icons.more_vert_rounded, color: AppColors.inkBlue),
         ),
       ],
     );
@@ -469,7 +461,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             label: 'CITAS',
             value: _cargando ? '--' : '$citasHoy',
             subtitle: 'Proximos dias',
-            color: _green,
+            color: AppColors.brand,
           ),
         ),
         const SizedBox(width: 8),
@@ -480,7 +472,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             label: 'ALERTAS',
             value: _cargando ? '--' : '$alertasAbiertas',
             subtitle: 'Preventiva activa',
-            color: _rust,
+            color: AppSemanticColors.criticalFg,
           ),
         ),
         const SizedBox(width: 8),
@@ -491,7 +483,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             label: 'TESTS',
             value: '--',
             subtitle: 'Completados',
-            color: _green,
+            color: AppColors.brand,
           ),
         ),
       ],
@@ -519,14 +511,14 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
-            const Icon(Icons.event_busy_outlined, color: _muted, size: 20),
+            const Icon(Icons.event_busy_outlined, color: AppColors.textSecondaryAlt2, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 _error != null
                     ? 'No se pudo consultar la agenda.'
                     : 'No tienes consultas pendientes.',
-                style: const TextStyle(color: _muted, fontSize: 14, height: 1.4),
+                style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
               ),
             ),
           ],
@@ -544,7 +536,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             children: [
               _Avatar(
                 initials: _iniciales(nombre),
-                background: const Color(0xFFE9ECE7),
+                background: AppColors.backgroundSoft,
                 size: 56,
               ),
               const SizedBox(width: 14),
@@ -555,7 +547,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                     Text(
                       nombre,
                       style: const TextStyle(
-                        color: _ink,
+                        color: AppColors.textPrimary,
                         fontSize: 20,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
@@ -570,12 +562,12 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                       children: [
                         Text(
                           cita.modalidad.etiqueta,
-                          style: const TextStyle(color: _muted, fontSize: 13),
+                          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
                         ),
                         const _Dot(),
                         Text(
                           cita.motivoConsulta ?? 'Consulta',
-                          style: const TextStyle(color: _muted, fontSize: 13),
+                          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
                         ),
                       ],
                     ),
@@ -595,12 +587,12 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.schedule_outlined, color: _muted, size: 16),
+                  const Icon(Icons.schedule_outlined, color: AppColors.textSecondaryAlt2, size: 16),
                   const SizedBox(width: 6),
                   Text(
                     '${_hora(cita.fechaHora)} hrs',
                     style: const TextStyle(
-                      color: _ink,
+                      color: AppColors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -610,11 +602,11 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.lock_outline, color: _muted, size: 15),
+                  const Icon(Icons.lock_outline, color: AppColors.textSecondaryAlt2, size: 15),
                   const SizedBox(width: 6),
                   Text(
                     cita.modalidad.etiqueta,
-                    style: const TextStyle(color: _muted, fontSize: 13),
+                    style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
                   ),
                 ],
               ),
@@ -627,7 +619,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             icon: const Icon(Icons.description_outlined, size: 18),
             label: const Text('Ficha Rapida'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _blue,
+              foregroundColor: AppColors.inkBlue,
               minimumSize: const Size(0, 48),
             ),
           ),
@@ -690,13 +682,13 @@ List<Cita> get _citasDelDiaSeleccionado {
             patient: cita.nombrePaciente ?? 'Paciente',
             description: cita.motivoConsulta ?? cita.modalidad.etiqueta,
             tag: _etiquetaAgenda(cita),
-            tagColor: cita.estado.ocupaSlot ? _green : _muted,
+            tagColor: cita.estado.ocupaSlot ? AppColors.brand : AppColors.textSecondaryAlt2,
             completed: cita.estado == EstadoCita.completada,
             highlighted:
                 cita.estado == EstadoCita.confirmada && cita.esFutura(),
             statusText: _textoEstado(cita),
             statusIcon: _iconoEstado(cita),
-            statusColor: cita.estado == EstadoCita.cancelada ? _rust : _green,
+            statusColor: cita.estado == EstadoCita.cancelada ? AppSemanticColors.criticalFg : AppColors.brand,
             ocupada: _cambiandoCita == cita.id,
             onConfirmar: cita.estado == EstadoCita.pendiente
                 ? () => _cambiarEstadoCita(cita, EstadoCita.confirmada)
@@ -815,12 +807,12 @@ List<Cita> get _citasDelDiaSeleccionado {
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
-            Icon(Icons.verified_outlined, color: _green, size: 20),
+            Icon(Icons.verified_outlined, color: AppColors.brand, size: 20),
             SizedBox(width: 12),
             Expanded(
               child: Text(
                 'Sin alertas abiertas.',
-                style: TextStyle(color: _muted, fontSize: 14, height: 1.4),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
               ),
             ),
           ],
@@ -841,12 +833,12 @@ List<Cita> get _citasDelDiaSeleccionado {
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: _rustSoft,
+                  color: AppSemanticColors.criticalBg,
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.warning_amber_rounded,
-                  color: _rust,
+                  color: AppSemanticColors.criticalFg,
                   size: 18,
                 ),
               ),
@@ -858,7 +850,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                     Text(
                       nombre,
                       style: const TextStyle(
-                        color: _ink,
+                        color: AppColors.textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
@@ -866,7 +858,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                     const SizedBox(height: 3),
                     Text(
                       horas <= 1 ? 'Hace menos de una hora' : 'Hace $horas horas',
-                      style: const TextStyle(color: _muted, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
                     ),
                   ],
                 ),
@@ -874,13 +866,13 @@ List<Cita> get _citasDelDiaSeleccionado {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: _rustSoft,
+                  color: AppSemanticColors.criticalBg,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   alerta.severidad.etiqueta,
                   style: const TextStyle(
-                    color: _rust,
+                    color: AppSemanticColors.criticalFg,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -893,7 +885,7 @@ List<Cita> get _citasDelDiaSeleccionado {
             alignment: Alignment.centerLeft,
             child: Text(
               alerta.motivo,
-              style: const TextStyle(color: _muted, fontSize: 13, height: 1.45),
+              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
             ),
           ),
           const SizedBox(height: 13),
@@ -915,7 +907,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                   icon: const Icon(Icons.description_outlined, size: 16),
                   label: const Text('Ver ficha'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _blue,
+                    foregroundColor: AppColors.inkBlue,
                     minimumSize: const Size(0, 44),
                   ),
                 ),
@@ -928,7 +920,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                   icon: const Icon(Icons.analytics_outlined, size: 16),
                   label: const Text('Ver analisis de riesgo'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _rust,
+                    foregroundColor: AppSemanticColors.criticalFg,
                     minimumSize: const Size(0, 44),
                   ),
                 ),
@@ -949,13 +941,13 @@ List<Cita> get _citasDelDiaSeleccionado {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: _greenSoft,
-                border: Border.all(color: _line),
+                color: AppSemanticColors.successBg,
+                border: Border.all(color: AppColors.border),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: const Icon(
                 Icons.edit_calendar_outlined,
-                color: _green,
+                color: AppColors.brand,
                 size: 20,
               ),
             ),
@@ -972,7 +964,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                       Text(
                         'Gestión de Turnos',
                         style: TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           fontFamily: 'serif',
@@ -981,7 +973,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                       SizedBox(height: 3),
                       Text(
                         'Ajustar disponibilidad en tiempo real',
-                        style: TextStyle(color: _muted, fontSize: 12),
+                        style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
                       ),
                     ],
                   ),
@@ -1025,14 +1017,14 @@ class _AgendaEstado extends StatelessWidget {
         children: [
           Icon(
             esError ? Icons.cloud_off_outlined : Icons.event_available_outlined,
-            color: esError ? _rust : _muted,
+            color: esError ? AppSemanticColors.criticalFg : AppColors.textSecondaryAlt2,
             size: 20,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(color: _muted, fontSize: 14, height: 1.4),
+              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
             ),
           ),
           if (onReintentar != null)
@@ -1061,7 +1053,7 @@ class _SurfaceCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: _line, width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
         borderRadius: BorderRadius.circular(5),
       ),
       child: child,
@@ -1093,7 +1085,7 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(5),
       ),
       child: url == null
@@ -1116,7 +1108,7 @@ class _Avatar extends StatelessWidget {
     return Text(
       initials,
       style: TextStyle(
-        color: _blue,
+        color: AppColors.inkBlue,
         fontSize: size * .27,
         fontWeight: FontWeight.w700,
       ),
@@ -1140,7 +1132,7 @@ class _DateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? Colors.white : _muted;
+    final foreground = selected ? Colors.white : AppColors.textSecondaryAlt2;
     return Semantics(
       button: true,
       selected: selected,
@@ -1153,8 +1145,8 @@ class _DateCard extends StatelessWidget {
           height: 72,
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
-            color: selected ? _blue : Colors.white,
-            border: Border.all(color: selected ? _blue : _line, width: 1.2),
+            color: selected ? AppColors.inkBlue : Colors.white,
+            border: Border.all(color: selected ? AppColors.inkBlue : AppColors.border, width: 1.2),
             borderRadius: BorderRadius.circular(5),
           ),
           child: Column(
@@ -1176,7 +1168,7 @@ class _DateCard extends StatelessWidget {
                   fontSize: 18,
                   height: 1,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : _ink,
+                  color: selected ? Colors.white : AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -1201,7 +1193,7 @@ class _DateCard extends StatelessWidget {
                   ),
                 )
               else
-                const Icon(Icons.circle, size: 5, color: Color(0xFFD0D5D0)),
+                const Icon(Icons.circle, size: 5, color: AppColors.border),
             ],
           ),
         ),
@@ -1233,7 +1225,7 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: _line, width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
         borderRadius: BorderRadius.circular(5),
       ),
       child: Column(
@@ -1261,7 +1253,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              color: _ink,
+              color: AppColors.textPrimary,
               fontSize: 22,
               fontWeight: FontWeight.w700,
               fontFamily: 'serif',
@@ -1272,7 +1264,7 @@ class _SummaryCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: color == _rust ? _rust : _muted,
+              color: color == AppSemanticColors.criticalFg ? AppSemanticColors.criticalFg : AppColors.textSecondaryAlt2,
               fontSize: 12,
             ),
           ),
@@ -1300,14 +1292,14 @@ class _SectionHeading extends StatelessWidget {
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 11, color: _blue),
+          Icon(icon, size: 11, color: AppColors.inkBlue),
           const SizedBox(width: 8),
         ],
         Expanded(
           child: Text(
             title,
             style: TextStyle(
-              color: serif ? _ink : _blue,
+              color: serif ? AppColors.textPrimary : AppColors.inkBlue,
               fontSize: serif ? 20 : 13,
               fontWeight: FontWeight.w700,
               letterSpacing: serif ? 0 : .45,
@@ -1358,7 +1350,7 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(Icons.circle, size: 6, color: Color(0xFFD0D5D0));
+    return const Icon(Icons.circle, size: 6, color: AppColors.border);
   }
 }
 
@@ -1426,7 +1418,7 @@ class _AgendaTile extends StatelessWidget {
                       child: Text(
                         time,
                         style: const TextStyle(
-                          color: _blue,
+                          color: AppColors.inkBlue,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1435,8 +1427,8 @@ class _AgendaTile extends StatelessWidget {
                     _Avatar(
                       initials: initials,
                       background: highlighted
-                          ? const Color(0xFFE8EEF1)
-                          : const Color(0xFFF1F3F0),
+                          ? AppColors.backgroundSoft2
+                          : AppColors.backgroundSoft,
                       size: 38,
                     ),
                     const SizedBox(width: 10),
@@ -1458,7 +1450,7 @@ class _AgendaTile extends StatelessWidget {
                   child: Text(
                     time,
                     style: const TextStyle(
-                      color: _blue,
+                      color: AppColors.inkBlue,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1467,8 +1459,8 @@ class _AgendaTile extends StatelessWidget {
                 _Avatar(
                   initials: initials,
                   background: highlighted
-                      ? const Color(0xFFE8EEF1)
-                      : const Color(0xFFF1F3F0),
+                      ? AppColors.backgroundSoft2
+                      : AppColors.backgroundSoft,
                   size: 38,
                 ),
                 const SizedBox(width: 12),
@@ -1478,7 +1470,7 @@ class _AgendaTile extends StatelessWidget {
               ],
             ),
           if (statusText case final statusText?) ...[
-            const Divider(height: 18, color: _line),
+            const Divider(height: 18, color: AppColors.border),
             Row(
               children: [
                 Icon(
@@ -1486,7 +1478,7 @@ class _AgendaTile extends StatelessWidget {
                       (completed
                           ? Icons.check_rounded
                           : Icons.hourglass_bottom_rounded),
-                  color: statusColor ?? _green,
+                  color: statusColor ?? AppColors.brand,
                   size: 17,
                 ),
                 const SizedBox(width: 7),
@@ -1494,7 +1486,7 @@ class _AgendaTile extends StatelessWidget {
                   child: Text(
                     statusText,
                     style: TextStyle(
-                      color: statusColor ?? _green,
+                      color: statusColor ?? AppColors.brand,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1504,7 +1496,7 @@ class _AgendaTile extends StatelessWidget {
             ),
           ],
           if (_tieneAcciones) ...[
-            const Divider(height: 18, color: _line),
+            const Divider(height: 18, color: AppColors.border),
             _acciones(),
           ],
         ],
@@ -1519,14 +1511,14 @@ class _AgendaTile extends StatelessWidget {
         Text(
           patient,
           style: const TextStyle(
-            color: _ink,
+            color: AppColors.textPrimary,
             fontSize: 16,
             fontWeight: FontWeight.w700,
             fontFamily: 'serif',
           ),
         ),
         const SizedBox(height: 3),
-        Text(description, style: const TextStyle(color: _muted, fontSize: 12)),
+        Text(description, style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12)),
       ],
     );
   }
@@ -1535,15 +1527,15 @@ class _AgendaTile extends StatelessWidget {
     return _Tag(
       label: tag,
       foreground: tagColor,
-      background: tagColor == _green ? _greenSoft : const Color(0xFFF4F5F2),
+      background: tagColor == AppColors.brand ? AppSemanticColors.successBg : AppColors.background,
     );
   }
 
   /// Accion principal segun el estado, mas cancelar en el menu de desborde.
   Widget _acciones() {
     final estilo = OutlinedButton.styleFrom(
-      foregroundColor: _green,
-      side: BorderSide(color: _green.withValues(alpha: .5)),
+      foregroundColor: AppColors.brand,
+      side: BorderSide(color: AppColors.brand.withValues(alpha: .5)),
       visualDensity: VisualDensity.compact,
     );
 
@@ -1567,8 +1559,8 @@ class _AgendaTile extends StatelessWidget {
                     icon: const Icon(Icons.description_outlined, size: 15),
                     label: const Text('Ver ficha'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: _blue,
-                      side: const BorderSide(color: _line),
+                      foregroundColor: AppColors.inkBlue,
+                      side: const BorderSide(color: AppColors.border),
                       visualDensity: VisualDensity.compact,
                     ),
                   )
@@ -1598,7 +1590,7 @@ class _AgendaTile extends StatelessWidget {
                 child: Text('Cancelar cita'),
               ),
             ],
-            icon: const Icon(Icons.more_horiz_rounded, color: _blue, size: 20),
+            icon: const Icon(Icons.more_horiz_rounded, color: AppColors.inkBlue, size: 20),
           ),
       ],
     );
@@ -1614,8 +1606,8 @@ class _ConfidentialityNotice extends StatelessWidget {
       key: const Key('confidentialityNotice'),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFF2F4F0),
-        border: Border.all(color: _line, style: BorderStyle.solid),
+        color: AppColors.backgroundSoft,
+        border: Border.all(color: AppColors.border, style: BorderStyle.solid),
         borderRadius: BorderRadius.circular(5),
       ),
       child: const Column(
@@ -1623,13 +1615,13 @@ class _ConfidentialityNotice extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.verified_user_outlined, size: 16, color: _green),
+              Icon(Icons.verified_user_outlined, size: 16, color: AppColors.brand),
               SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Aviso de Confidencialidad Sanitaria',
                   style: TextStyle(
-                    color: _green,
+                    color: AppColors.brand,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -1641,7 +1633,7 @@ class _ConfidentialityNotice extends StatelessWidget {
           Text(
             'Los datos clínicos desplegados están sujetos al secreto profesional y normativa de protección de datos en salud. Cada acceso queda registrado con fines de trazabilidad pericial y deontológica.',
             style: TextStyle(
-              color: Color(0xFF4E5855),
+              color: AppColors.textSecondaryAlt,
               fontSize: 12,
               height: 1.5,
             ),

@@ -7,7 +7,6 @@ import 'package:mindjora_clinica/shared/widgets/app_input.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _page = Color(0xFFF8F9F6);
 
 /// Ficha clinica de una cita (RF11).
 ///
@@ -158,9 +157,9 @@ class _PsychologistClinicalRecordScreenState
         if (!didPop && !_guardando) _confirmarSalida();
       },
       child: Scaffold(
-        backgroundColor: _page,
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: _page,
+          backgroundColor: AppColors.background,
           foregroundColor: AppColors.textPrimary,
           elevation: 0,
           title: const Text('Ficha clinica'),

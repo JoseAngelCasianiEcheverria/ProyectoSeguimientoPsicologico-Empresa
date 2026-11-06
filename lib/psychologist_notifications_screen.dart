@@ -3,7 +3,6 @@ import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _page = Color(0xFFF8F9F6);
 
 /// Centro de notificaciones in-app del psicologo.
 ///
@@ -107,9 +106,9 @@ class _PsychologistNotificationsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: _page,
+        backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         title: const Text('Centro de notificaciones'),

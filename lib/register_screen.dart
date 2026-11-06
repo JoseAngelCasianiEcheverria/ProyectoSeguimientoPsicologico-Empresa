@@ -3,12 +3,8 @@ import 'package:mindjora_clinica/core/enfoques_terapeuticos.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
+import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _ink = Color(0xFF24313A);
-const _muted = Color(0xFF5D6A72);
-const _teal = Color(0xFF405E78);
-const _page = Color(0xFFF4F5F2);
-const _line = Color(0xFFD3D8D1);
 
 enum _PracticeMode { independent, organization }
 
@@ -57,7 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _showNotice(String message) =>
-      mostrarAviso(context, message, color: _ink);
+      mostrarAviso(context, message, color: AppColors.textPrimary);
 
   Future<void> _submit() async {
     if (_enviando) return;
@@ -117,7 +113,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -172,7 +168,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   : 'Registrar y enviar a validación',
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: _teal,
+                              backgroundColor: AppColors.inkBlue,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(11),
@@ -392,7 +388,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   label: const Text('Validar'),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: _ink,
+                    foregroundColor: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -418,7 +414,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }) {
     final isSelected = _practiceMode == mode;
     return Material(
-      color: isSelected ? const Color(0xFFF0F3F6) : const Color(0xFFF3F4F1),
+      color: isSelected ? AppColors.backgroundSoft2 : AppColors.background,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: Key('practiceMode-${mode.name}'),
@@ -428,16 +424,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(5),
             border: Border.all(
-              color: isSelected ? _teal : _line,
+              color: isSelected ? AppColors.inkBlue : AppColors.border,
               width: isSelected ? 1.5 : 1,
             ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Radio<_PracticeMode>(value: mode, activeColor: _teal),
+              Radio<_PracticeMode>(value: mode, activeColor: AppColors.inkBlue),
               const SizedBox(width: 4),
-              Icon(icon, color: const Color(0xFF59727A), size: 18),
+              Icon(icon, color: AppColors.textSecondary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Padding(
@@ -448,7 +444,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Text(
                         title,
                         style: const TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -457,7 +453,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Text(
                         description,
                         style: const TextStyle(
-                          color: _muted,
+                          color: AppColors.textSecondaryAlt2,
                           fontSize: 13,
                           height: 1.45,
                         ),
@@ -499,16 +495,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   }
                 });
               },
-              selectedColor: _teal,
-              backgroundColor: const Color(0xFFEEF0EC),
+              selectedColor: AppColors.inkBlue,
+              backgroundColor: AppColors.backgroundSoft,
               labelStyle: TextStyle(
                 color: _selectedApproaches.contains(approach)
                     ? Colors.white
-                    : _muted,
+                    : AppColors.textSecondaryAlt2,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
-              side: const BorderSide(color: _line),
+              side: const BorderSide(color: AppColors.border),
               shape: const StadiumBorder(),
               materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
@@ -522,19 +518,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0EC),
+        color: AppColors.backgroundSoft,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: _teal, size: 16),
+          Icon(icon, color: AppColors.inkBlue, size: 16),
           const SizedBox(width: 7),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
+              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
             ),
           ),
         ],
@@ -558,7 +554,7 @@ class _RegistrationHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(bottom: 16),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _line, width: 1.2)),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -569,7 +565,7 @@ class _RegistrationHeader extends StatelessWidget {
                 child: Text(
                   'Registro de Psicólogo',
                   style: TextStyle(
-                    color: _ink,
+                    color: AppColors.textPrimary,
                     fontFamily: 'serif',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
@@ -585,14 +581,14 @@ class _RegistrationHeader extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.arrow_back_rounded),
-                color: _teal,
+                color: AppColors.inkBlue,
               ),
             ],
           ),
           const SizedBox(height: 4),
           const Text(
             'Acreditación profesional y configuración de práctica clínica',
-            style: TextStyle(color: _muted, fontSize: 14, height: 1.45),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.45),
           ),
         ],
       ),
@@ -620,7 +616,7 @@ class _RegistrationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line, width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -628,7 +624,7 @@ class _RegistrationCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.only(bottom: 8),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: _line)),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -637,10 +633,10 @@ class _RegistrationCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF0EC),
+                    color: AppColors.backgroundSoft,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Icon(icon, color: _teal, size: 18),
+                  child: Icon(icon, color: AppColors.inkBlue, size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -650,7 +646,7 @@ class _RegistrationCard extends StatelessWidget {
                       Text(
                         title,
                         style: const TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontFamily: 'serif',
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
@@ -659,7 +655,7 @@ class _RegistrationCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(color: _muted, fontSize: 12),
+                        style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
                       ),
                     ],
                   ),
@@ -709,7 +705,7 @@ class _RegistrationField extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: _ink,
+              color: AppColors.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
@@ -742,26 +738,26 @@ class _RegistrationField extends StatelessWidget {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _line),
+                borderSide: const BorderSide(color: AppColors.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _line, width: 1.2),
+                borderSide: const BorderSide(color: AppColors.border, width: 1.2),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: const BorderSide(color: AppColors.inkBlue, width: 1.5),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: Color(0xFF9B5D50)),
+                borderSide: const BorderSide(color: AppSemanticColors.criticalFg),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: Color(0xFF9B5D50)),
+                borderSide: const BorderSide(color: AppSemanticColors.criticalFg),
               ),
             ),
-            style: const TextStyle(color: _ink, fontSize: 14),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
           ),
         ],
       ),
@@ -777,13 +773,13 @@ class _ReviewNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0EC),
+        color: AppColors.backgroundSoft,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
       ),
       child: const Row(
         children: [
-          Icon(Icons.fact_check_outlined, color: _teal, size: 20),
+          Icon(Icons.fact_check_outlined, color: AppColors.inkBlue, size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -792,7 +788,7 @@ class _ReviewNotice extends StatelessWidget {
                 Text(
                   'Revisión de perfil estimada: 24 a 48 horas',
                   style: TextStyle(
-                    color: _ink,
+                    color: AppColors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -802,7 +798,7 @@ class _ReviewNotice extends StatelessWidget {
                   'El expediente entra en cola de revisión profesional antes '
                   'de habilitar disponibilidad de consultas, tras conectar el '
                   'servicio de registro.',
-                  style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+                  style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
                 ),
               ],
             ),
@@ -819,18 +815,18 @@ class _PrivacyNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const CustomPaint(
-      painter: DashedRectPainter(color: _line),
+      painter: DashedRectPainter(color: AppColors.border),
       child: Padding(
         padding: EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline_rounded, color: _muted, size: 16),
+            Icon(Icons.lock_outline_rounded, color: AppColors.textSecondaryAlt2, size: 16),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Privacidad y retención de datos: pendiente de verificación humana.',
-                style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
               ),
             ),
           ],

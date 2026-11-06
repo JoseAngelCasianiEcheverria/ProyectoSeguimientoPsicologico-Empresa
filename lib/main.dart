@@ -253,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F1),
+                color: AppColors.background,
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: AppColors.border, width: 1.3),
               ),
@@ -436,7 +436,7 @@ class _LoginHero extends StatelessWidget {
           ),
           child: Icon(
             Icons.brush_outlined,
-            color: const Color(0xFF35665A),
+            color: AppColors.brand,
             size: isNarrow ? 38 : 48,
           ),
         ),
@@ -445,7 +445,7 @@ class _LoginHero extends StatelessWidget {
           'MINDJORA',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: const Color(0xFF35665A),
+            color: AppColors.brand,
             fontFamily: AppTypography.displayFamily,
             fontWeight: FontWeight.w700,
             fontSize: isNarrow ? 33 : 46,

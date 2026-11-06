@@ -2,13 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _settingsPage = Color(0xFFF8F9F6);
-const _settingsInk = Color(0xFF25343D);
-const _settingsMuted = Color(0xFF5C6970);
-const _settingsLine = Color(0xFFD5DAD4);
-const _settingsGreen = Color(0xFF315F53);
-const _settingsPanel = Color(0xFFF4F5F2);
 
 /// Etiqueta de cada dia de la semana. `S-D` no esta aqui porque la pantalla
 /// lo muestra como un solo bloque de fin de semana, sin horario propio.
@@ -125,7 +120,7 @@ class _PsychologistPracticeSettingsScreenState
   ];
 
   void _showNotice(String message) =>
-      mostrarAviso(context, message, color: _settingsInk);
+      mostrarAviso(context, message, color: AppColors.textPrimary);
 
   @override
   void initState() {
@@ -260,10 +255,10 @@ class _PsychologistPracticeSettingsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _settingsPage,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: _settingsPage,
-        surfaceTintColor: _settingsPage,
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
         title: const SizedBox.shrink(),
       ),
       body: SafeArea(
@@ -302,7 +297,7 @@ class _PsychologistPracticeSettingsScreenState
                             : 'Actualizar Calendario y Tarifas',
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: _settingsGreen,
+                        backgroundColor: AppColors.brand,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(5),
@@ -337,7 +332,7 @@ class _PsychologistPracticeSettingsScreenState
               const Text(
                 'FASE 1 · PRÁCTICA CLÍNICA',
                 style: TextStyle(
-                  color: _settingsMuted,
+                  color: AppColors.textSecondaryAlt2,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .35,
@@ -346,7 +341,7 @@ class _PsychologistPracticeSettingsScreenState
               const _SettingsBadge(
                 label: 'Sincronizado',
                 icon: Icons.sync_rounded,
-                color: _settingsGreen,
+                color: AppColors.brand,
               ),
               TextButton.icon(
                 key: const Key('openProfileFromSettings'),
@@ -362,7 +357,7 @@ class _PsychologistPracticeSettingsScreenState
                 icon: const Icon(Icons.person_outline_rounded, size: 18),
                 label: const Text('Mi perfil'),
                 style: TextButton.styleFrom(
-                  foregroundColor: _settingsGreen,
+                  foregroundColor: AppColors.brand,
                   minimumSize: const Size(48, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   textStyle: const TextStyle(
@@ -376,7 +371,7 @@ class _PsychologistPracticeSettingsScreenState
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(
                   Icons.calendar_month_outlined,
-                  color: _settingsGreen,
+                  color: AppColors.brand,
                 ),
                 visualDensity: VisualDensity.compact,
               ),
@@ -386,7 +381,7 @@ class _PsychologistPracticeSettingsScreenState
           const Text(
             'Gestión de Práctica y Tarifas',
             style: TextStyle(
-              color: _settingsInk,
+              color: AppColors.textPrimary,
               fontSize: 22,
               height: 1.2,
               fontWeight: FontWeight.w700,
@@ -396,7 +391,7 @@ class _PsychologistPracticeSettingsScreenState
           const SizedBox(height: 5),
           const Text(
             'Configura tus bloques atómicos de atención y esquema de honorarios clínicos.',
-            style: TextStyle(color: _settingsMuted, fontSize: 13, height: 1.4),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.4),
           ),
         ],
       ),
@@ -449,7 +444,7 @@ class _PsychologistPracticeSettingsScreenState
                 Text(
                   title,
                   style: const TextStyle(
-                    color: _settingsInk,
+                    color: AppColors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -457,7 +452,7 @@ class _PsychologistPracticeSettingsScreenState
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  style: const TextStyle(color: _settingsMuted, fontSize: 11),
+                  style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                 ),
               ],
             ),
@@ -465,9 +460,9 @@ class _PsychologistPracticeSettingsScreenState
           const SizedBox(width: 5),
           Switch.adaptive(
             value: value,
-            activeTrackColor: _settingsGreen,
+            activeTrackColor: AppColors.brand,
             activeThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFD5D9D5),
+            inactiveTrackColor: AppColors.border,
             onChanged: onChanged,
           ),
         ],
@@ -482,7 +477,7 @@ class _PsychologistPracticeSettingsScreenState
       trailing: const _SettingsBadge(
         label: 'B2B Activo',
         icon: Icons.check_rounded,
-        color: _settingsGreen,
+        color: AppColors.brand,
       ),
       child: Column(
         children: [
@@ -496,7 +491,7 @@ class _PsychologistPracticeSettingsScreenState
                       child: Text(
                         'Tarifa Particular Estándar',
                         style: TextStyle(
-                          color: _settingsInk,
+                          color: AppColors.textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -508,7 +503,7 @@ class _PsychologistPracticeSettingsScreenState
                 const SizedBox(height: 3),
                 const Text(
                   'Sesión clínica de 50 minutos',
-                  style: TextStyle(color: _settingsMuted, fontSize: 11),
+                  style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -517,8 +512,8 @@ class _PsychologistPracticeSettingsScreenState
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: _settingsPanel,
-                    border: Border.all(color: _settingsLine),
+                    color: AppColors.background,
+                    border: Border.all(color: AppColors.border),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
@@ -530,7 +525,7 @@ class _PsychologistPracticeSettingsScreenState
                         child: Text(
                           '\$ 40 USD / ${_cop(_tarifaBase)} COP',
                           style: const TextStyle(
-                            color: _settingsInk,
+                            color: AppColors.textPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -544,7 +539,7 @@ class _PsychologistPracticeSettingsScreenState
                         icon: const Icon(
                           Icons.edit_outlined,
                           size: 17,
-                          color: _settingsMuted,
+                          color: AppColors.textSecondaryAlt2,
                         ),
                       ),
                     ],
@@ -570,14 +565,14 @@ class _PsychologistPracticeSettingsScreenState
               const Icon(
                 Icons.business_outlined,
                 size: 18,
-                color: _settingsGreen,
+                color: AppColors.brand,
               ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
                   'Red Corporativa Mindjora',
                   style: TextStyle(
-                    color: _settingsInk,
+                    color: AppColors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -585,9 +580,9 @@ class _PsychologistPracticeSettingsScreenState
               ),
               Switch.adaptive(
                 value: _corporate,
-                activeTrackColor: _settingsGreen,
+                activeTrackColor: AppColors.brand,
                 activeThumbColor: Colors.white,
-                inactiveTrackColor: const Color(0xFFD5D9D5),
+                inactiveTrackColor: AppColors.border,
                 onChanged: (value) => setState(() => _corporate = value),
               ),
             ],
@@ -595,8 +590,8 @@ class _PsychologistPracticeSettingsScreenState
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: _settingsPanel,
-              border: Border.all(color: _settingsLine),
+              color: AppColors.background,
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(4),
             ),
             child: const Column(
@@ -605,7 +600,7 @@ class _PsychologistPracticeSettingsScreenState
                 Text(
                   'InnovTech y convenios B2B',
                   style: TextStyle(
-                    color: _settingsBlue,
+                    color: AppColors.inkBlue,
                     fontWeight: FontWeight.w600,
                     fontSize: 11,
                   ),
@@ -614,7 +609,7 @@ class _PsychologistPracticeSettingsScreenState
                 Text(
                   'Tarifa institucional acordada:\n\$35 USD garantizada con copago 100% cubierto por la empresa empleadora.',
                   style: TextStyle(
-                    color: _settingsMuted,
+                    color: AppColors.textSecondaryAlt2,
                     fontSize: 10,
                     height: 1.4,
                   ),
@@ -628,13 +623,13 @@ class _PsychologistPracticeSettingsScreenState
               const Expanded(
                 child: Text(
                   'Aceptar pacientes por convenio',
-                  style: TextStyle(color: _settingsMuted, fontSize: 11),
+                  style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                 ),
               ),
               Text(
                 _corporate ? 'Activo' : 'Inactivo',
                 style: const TextStyle(
-                  color: _settingsGreen,
+                  color: AppColors.brand,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -659,7 +654,7 @@ class _PsychologistPracticeSettingsScreenState
                 child: Text(
                   'Buffer entre sesiones',
                   style: TextStyle(
-                    color: _settingsInk,
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
@@ -667,7 +662,7 @@ class _PsychologistPracticeSettingsScreenState
               ),
               Text(
                 'Notas y respiro',
-                style: TextStyle(color: _settingsMuted, fontSize: 10),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 10),
               ),
             ],
           ),
@@ -689,7 +684,7 @@ class _PsychologistPracticeSettingsScreenState
           const SizedBox(height: 5),
           const Text(
             'Espacio de enfriamiento cognitivo y transcripción SOAP.',
-            style: TextStyle(color: _settingsMuted, fontSize: 10),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 10),
           ),
           const SizedBox(height: 12),
           _InsetCard(
@@ -704,7 +699,7 @@ class _PsychologistPracticeSettingsScreenState
                       Text(
                         'Evaluación Pre-sesión (GAD/PHQ)',
                         style: TextStyle(
-                          color: _settingsInk,
+                          color: AppColors.textPrimary,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -713,7 +708,7 @@ class _PsychologistPracticeSettingsScreenState
                       Text(
                         'Obligatorio 2 horas antes de la sesión para desbloquear sala clínica.',
                         style: TextStyle(
-                          color: _settingsMuted,
+                          color: AppColors.textSecondaryAlt2,
                           fontSize: 10,
                           height: 1.4,
                         ),
@@ -724,9 +719,9 @@ class _PsychologistPracticeSettingsScreenState
                 const SizedBox(width: 5),
                 Switch.adaptive(
                   value: _preSessionEvaluation,
-                  activeTrackColor: _settingsGreen,
+                  activeTrackColor: AppColors.brand,
                   activeThumbColor: Colors.white,
-                  inactiveTrackColor: const Color(0xFFD5D9D5),
+                  inactiveTrackColor: AppColors.border,
                   onChanged: (value) =>
                       setState(() => _preSessionEvaluation = value),
                 ),
@@ -737,7 +732,7 @@ class _PsychologistPracticeSettingsScreenState
           const Text(
             'Política de cancelación anticipada',
             style: TextStyle(
-              color: _settingsInk,
+              color: AppColors.textPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 12,
             ),
@@ -748,17 +743,17 @@ class _PsychologistPracticeSettingsScreenState
             initialValue: _cancellationNotice,
             decoration: InputDecoration(
               filled: true,
-              fillColor: _settingsPanel,
+              fillColor: AppColors.background,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 9,
               ),
               border: OutlineInputBorder(
-                borderSide: const BorderSide(color: _settingsLine),
+                borderSide: const BorderSide(color: AppColors.border),
                 borderRadius: BorderRadius.circular(4),
               ),
               enabledBorder: OutlineInputBorder(
-                borderSide: const BorderSide(color: _settingsLine),
+                borderSide: const BorderSide(color: AppColors.border),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -776,7 +771,7 @@ class _PsychologistPracticeSettingsScreenState
             'Mínimo $_cancellationNotice antes sin penalidad. '
             'Cancelaciones posteriores retendrán el 50% de la tarifa pactada.',
             style: const TextStyle(
-              color: _settingsMuted,
+              color: AppColors.textSecondaryAlt2,
               fontSize: 10,
               height: 1.4,
             ),
@@ -797,12 +792,12 @@ class _PsychologistPracticeSettingsScreenState
         children: [
           const Text(
             'Franjas sincronizadas directamente con Google Calendar y Serena Meet.',
-            style: TextStyle(color: _settingsMuted, fontSize: 11, height: 1.4),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11, height: 1.4),
           ),
           const SizedBox(height: 9),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: _settingsLine),
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(5),
             ),
             child: Column(
@@ -832,10 +827,10 @@ class _PsychologistPracticeSettingsScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
-        color: active ? Colors.white : const Color(0xFFF4F5F3),
+        color: active ? Colors.white : AppColors.background,
         border: last
             ? null
-            : const Border(bottom: BorderSide(color: _settingsLine)),
+            : const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
@@ -844,14 +839,14 @@ class _PsychologistPracticeSettingsScreenState
             height: 30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: active ? _settingsPanel : const Color(0xFFECEEEB),
-              border: Border.all(color: _settingsLine),
+              color: active ? AppColors.background : AppColors.backgroundSoft,
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(3),
             ),
             child: Text(
               day,
               style: TextStyle(
-                color: active ? _settingsInk : _settingsMuted,
+                color: active ? AppColors.textPrimary : AppColors.textSecondaryAlt2,
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -865,7 +860,7 @@ class _PsychologistPracticeSettingsScreenState
                 Text(
                   hours,
                   style: TextStyle(
-                    color: active ? _settingsInk : _settingsMuted,
+                    color: active ? AppColors.textPrimary : AppColors.textSecondaryAlt2,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -874,7 +869,7 @@ class _PsychologistPracticeSettingsScreenState
                 Text(
                   active ? description : 'Desactivado · Período de descanso',
                   style: TextStyle(
-                    color: active ? _settingsGreen : _settingsMuted,
+                    color: active ? AppColors.brand : AppColors.textSecondaryAlt2,
                     fontSize: 10,
                   ),
                 ),
@@ -885,9 +880,9 @@ class _PsychologistPracticeSettingsScreenState
           Switch.adaptive(
             key: Key('schedule-$day'),
             value: active,
-            activeTrackColor: _settingsGreen,
+            activeTrackColor: AppColors.brand,
             activeThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFD5D9D5),
+            inactiveTrackColor: AppColors.border,
             onChanged: (value) => setState(() => _activeDays[day] = value),
           ),
         ],
@@ -899,20 +894,20 @@ class _PsychologistPracticeSettingsScreenState
     return Container(
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: _settingsPanel,
-        border: Border.all(color: _settingsLine),
+        color: AppColors.background,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(4),
       ),
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: _settingsMuted),
+          Icon(Icons.info_outline_rounded, size: 16, color: AppColors.textSecondaryAlt2),
           SizedBox(width: 8),
           Expanded(
             child: Text(
               'Las modificaciones de disponibilidad impactarán en tiempo real la agenda compartida de Mindjora y las reservas de aseguradoras autorizadas.',
               style: TextStyle(
-                color: _settingsMuted,
+                color: AppColors.textSecondaryAlt2,
                 fontSize: 10,
                 height: 1.4,
               ),
@@ -924,7 +919,6 @@ class _PsychologistPracticeSettingsScreenState
   }
 }
 
-const _settingsBlue = Color(0xFF405E78);
 
 class _SettingsCard extends StatelessWidget {
   const _SettingsCard({required this.child, required this.padding});
@@ -938,7 +932,7 @@ class _SettingsCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: _settingsLine),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(4),
       ),
       child: child,
@@ -968,13 +962,13 @@ class _SettingsSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: _settingsBlue, size: 17),
+              Icon(icon, color: AppColors.inkBlue, size: 17),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
                   style: const TextStyle(
-                    color: _settingsInk,
+                    color: AppColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     fontFamily: 'serif',
@@ -986,7 +980,7 @@ class _SettingsSection extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 9),
-            child: Divider(height: 1, color: _settingsLine),
+            child: Divider(height: 1, color: AppColors.border),
           ),
           child,
         ],
@@ -1006,7 +1000,7 @@ class _InsetCard extends StatelessWidget {
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: _settingsLine),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(4),
       ),
       child: child,
@@ -1018,7 +1012,7 @@ class _SettingsBadge extends StatelessWidget {
   const _SettingsBadge({
     required this.label,
     this.icon,
-    this.color = _settingsMuted,
+    this.color = AppColors.textSecondaryAlt2,
   });
 
   final String label;
@@ -1030,8 +1024,8 @@ class _SettingsBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F6F3),
-        border: Border.all(color: _settingsLine),
+        color: AppColors.backgroundAlt,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(3),
       ),
       child: Row(
@@ -1067,11 +1061,11 @@ class _IconTile extends StatelessWidget {
       height: 29,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: _settingsPanel,
-        border: Border.all(color: _settingsLine),
+        color: AppColors.background,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Icon(icon, color: _settingsBlue, size: 16),
+      child: Icon(icon, color: AppColors.inkBlue, size: 16),
     );
   }
 }
@@ -1092,9 +1086,9 @@ class _OptionButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        foregroundColor: selected ? Colors.white : _settingsMuted,
-        backgroundColor: selected ? _settingsGreen : _settingsPanel,
-        side: BorderSide(color: selected ? _settingsGreen : _settingsLine),
+        foregroundColor: selected ? Colors.white : AppColors.textSecondaryAlt2,
+        backgroundColor: selected ? AppColors.brand : AppColors.background,
+        side: BorderSide(color: selected ? AppColors.brand : AppColors.border),
         padding: const EdgeInsets.symmetric(vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),

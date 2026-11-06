@@ -8,18 +8,8 @@ import 'models/cita.dart';
 import 'models/tarea.dart';
 import 'repositories/psicologo_data_source.dart';
 import 'shared/avisos.dart';
+import 'theme/tokens.dart';
 
-const _page = Color(0xFFF7F8F5);
-const _ink = Color(0xFF28353E);
-const _muted = Color(0xFF596A74);
-const _line = Color(0xFFD1D8D2);
-const _blue = Color(0xFF405E78);
-const _green = Color(0xFF187B5B);
-const _greenSoft = Color(0xFFE9F4EB);
-const _amber = Color(0xFF9C6B18);
-const _amberSoft = Color(0xFFF7F4EC);
-const _red = Color(0xFF984D3C);
-const _redSoft = Color(0xFFF6EFEC);
 
 /// Ventana de analisis: siete dias de registro.
 ///
@@ -126,7 +116,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
 
   void _mostrarAviso(String mensaje) {
     if (!mounted) return;
-    mostrarAviso(context, mensaje, color: _ink);
+    mostrarAviso(context, mensaje, color: AppColors.textPrimary);
   }
 
   // ---------------------------------------------------------------------------
@@ -259,14 +249,14 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: _page,
-        surfaceTintColor: _page,
+        backgroundColor: AppColors.background,
+        surfaceTintColor: AppColors.background,
         title: const Text(
           'Alertas',
           style: TextStyle(
-            color: _ink,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w700,
             fontFamily: 'serif',
           ),
@@ -312,11 +302,11 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           height: 36,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: _redSoft,
-            border: Border.all(color: const Color(0xFFE2CFC8)),
+            color: AppSemanticColors.criticalBg,
+            border: Border.all(color: AppColors.border),
             borderRadius: BorderRadius.circular(5),
           ),
-          child: const Icon(Icons.power_settings_new_rounded, color: _red),
+          child: const Icon(Icons.power_settings_new_rounded, color: AppSemanticColors.criticalFg),
         ),
         const SizedBox(width: 10),
         const Expanded(
@@ -326,7 +316,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               Text(
                 'Alertas Tempranas y Evolución',
                 style: TextStyle(
-                  color: _ink,
+                  color: AppColors.textPrimary,
                   fontSize: 22,
                   height: 1.2,
                   fontWeight: FontWeight.w700,
@@ -336,7 +326,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               SizedBox(height: 4),
               Text(
                 'Monitoreo continuo de fluctuaciones anímicas y adherencia terapéutica en tiempo real.',
-                style: TextStyle(color: _muted, fontSize: 13, height: 1.45),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
               ),
             ],
           ),
@@ -349,8 +339,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF1ED),
-        border: Border.all(color: _line),
+        color: AppColors.backgroundSoft,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(5),
       ),
       child: Row(
@@ -385,7 +375,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
             constraints: const BoxConstraints(minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
             decoration: BoxDecoration(
-              color: selected ? _blue : Colors.transparent,
+              color: selected ? AppColors.inkBlue : Colors.transparent,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Row(
@@ -397,7 +387,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: selected ? Colors.white : _muted,
+                      color: selected ? Colors.white : AppColors.textSecondaryAlt2,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -411,7 +401,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: _red,
+                      color: AppSemanticColors.criticalFg,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -448,12 +438,12 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.verified_outlined, color: _green, size: 20),
+            Icon(Icons.verified_outlined, color: AppColors.brand, size: 20),
             SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Sin alertas abiertas. Cuando el paciente registre un ánimo bajo tres días seguidos, o una caída del 40% frente a la media de la semana, la alerta aparece aquí.',
-                style: TextStyle(color: _muted, fontSize: 13, height: 1.45),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
               ),
             ),
           ],
@@ -481,20 +471,20 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       initials: iniciales(nombre),
       patient: nombre,
       tag: _etiquetaTipo(alerta.tipo),
-      tagColor: urgente ? _red : _amber,
-      tagBackground: urgente ? _redSoft : _amberSoft,
+      tagColor: urgente ? AppSemanticColors.criticalFg : AppSemanticColors.warningFg,
+      tagBackground: urgente ? AppSemanticColors.criticalBg : AppSemanticColors.warningBg,
       status: _etiquetaSeveridad(alerta.severidad),
-      statusColor: urgente ? _red : _amber,
+      statusColor: urgente ? AppSemanticColors.criticalFg : AppSemanticColors.warningFg,
       severity: urgente ? _AlertSeverity.red : _AlertSeverity.amber,
       description: alerta.motivo,
       footer: _pieDeAlerta(alerta),
       primaryAction: 'Marcar atendida',
       primaryIcon: Icons.check_rounded,
-      primaryColor: _green,
-      primaryBackground: _greenSoft,
+      primaryColor: AppColors.brand,
+      primaryBackground: AppSemanticColors.successBg,
       secondaryAction: 'Descartar',
       secondaryIcon: Icons.close_rounded,
-      secondaryColor: _muted,
+      secondaryColor: AppColors.textSecondaryAlt2,
       onPrimaryAction:
           procesando ? null : () => _cambiarEstado(alerta, EstadoAlerta.atendida),
       onSecondaryAction:
@@ -531,7 +521,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       pie.add(const _FooterInfo(
         icon: Icons.event_busy_outlined,
         text: 'Sin próxima cita agendada',
-        color: _red,
+        color: AppSemanticColors.criticalFg,
       ));
     }
     return pie;
@@ -561,8 +551,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       key: const Key('clinicalSafetyProtocol'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F2EE),
-        border: Border.all(color: _line),
+        color: AppColors.backgroundSoft,
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(5),
       ),
       child: const Column(
@@ -570,13 +560,13 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.verified_user_outlined, color: _green, size: 17),
+              Icon(Icons.verified_user_outlined, color: AppColors.brand, size: 17),
               SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Cómo se generan estas alertas',
                   style: TextStyle(
-                    color: _ink,
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -587,7 +577,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           SizedBox(height: 8),
           Text(
             'El motor de la base revisa el registro de ánimo del paciente cada noche. Abre una alerta cuando hay tres días seguidos por debajo de 20, o cuando el ánimo cae un 40% frente a la media de los siete días anteriores. Cada alerta queda asignada al profesional con la cita más reciente de ese paciente.',
-            style: TextStyle(color: _muted, fontSize: 12, height: 1.55),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.55),
           ),
         ],
       ),
@@ -611,7 +601,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       return const _SurfaceCard(
         child: Text(
           'Todavía no hay pacientes en tu panel.',
-          style: TextStyle(color: _muted, fontSize: 13),
+          style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
         ),
       );
     }
@@ -628,7 +618,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           child: Column(
             children: [
               for (var i = 0; i < filas.length; i++) ...[
-                if (i > 0) const Divider(height: 20, color: _line),
+                if (i > 0) const Divider(height: 20, color: AppColors.border),
                 _FollowUpRow(
                   key: Key('seguimiento-${filas[i].idPaciente}'),
                   initials: iniciales(filas[i].nombre),
@@ -695,10 +685,10 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
         detalle: detalles.join(' · '),
         badge: '$adherencia% adherencia',
         color: urgente
-            ? _red
+            ? AppSemanticColors.criticalFg
             : sinRegistro >= 3
-                ? _amber
-                : _green,
+                ? AppSemanticColors.warningFg
+                : AppColors.brand,
         urgente: urgente,
         diasSinRegistro: sinRegistro,
       ));
@@ -766,14 +756,14 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   ),
                 ],
               ),
-              const Divider(height: 22, color: _line),
+              const Divider(height: 22, color: AppColors.border),
               _buildDistribution(
                 conAlertaAlta: conAlertaAlta,
                 conAlertaMedia: conAlertaMedia,
                 sinAlerta: sinAlerta,
                 total: pacientes,
               ),
-              const Divider(height: 22, color: _line),
+              const Divider(height: 22, color: AppColors.border),
               _buildAdherenceChart(),
             ],
           ),
@@ -801,7 +791,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               child: Text(
                 'Estado del panel',
                 style: TextStyle(
-                  color: _ink,
+                  color: AppColors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -809,8 +799,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
             ),
             _MetricBadge(
               text: 'Corte ${_diasVentana}d',
-              foreground: _green,
-              background: _greenSoft,
+              foreground: AppColors.brand,
+              background: AppSemanticColors.successBg,
             ),
           ],
         ),
@@ -821,8 +811,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               child: _DistributionTile(
                 percentage: '${porcentaje(conAlertaAlta)}%',
                 label: 'Alerta\nalta',
-                color: _red,
-                background: _redSoft,
+                color: AppSemanticColors.criticalFg,
+                background: AppSemanticColors.criticalBg,
               ),
             ),
             const SizedBox(width: 8),
@@ -830,8 +820,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               child: _DistributionTile(
                 percentage: '${porcentaje(conAlertaMedia)}%',
                 label: 'Alerta\nmoderada',
-                color: _amber,
-                background: _amberSoft,
+                color: AppSemanticColors.warningFg,
+                background: AppSemanticColors.warningBg,
               ),
             ),
             const SizedBox(width: 8),
@@ -839,8 +829,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               child: _DistributionTile(
                 percentage: '${porcentaje(sinAlerta)}%',
                 label: 'Sin\nalerta',
-                color: _green,
-                background: _greenSoft,
+                color: AppColors.brand,
+                background: AppSemanticColors.successBg,
               ),
             ),
           ],
@@ -882,7 +872,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   Text(
                     'Registro diario de ánimo',
                     style: TextStyle(
-                      color: _ink,
+                      color: AppColors.textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -890,7 +880,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   SizedBox(height: 3),
                   Text(
                     'Porcentaje de pacientes que registró cada día',
-                    style: TextStyle(color: _muted, fontSize: 11),
+                    style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                   ),
                 ],
               ),
@@ -898,8 +888,8 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
             const SizedBox(width: 8),
             _MetricBadge(
               text: 'Promedio\n$promedio%',
-              foreground: _green,
-              background: _greenSoft,
+              foreground: AppColors.brand,
+              background: AppSemanticColors.successBg,
             ),
           ],
         ),
@@ -908,7 +898,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
           decoration: BoxDecoration(
             color: Colors.white,
-            border: Border.all(color: _line),
+            border: Border.all(color: AppColors.border),
             borderRadius: BorderRadius.circular(5),
           ),
           child: Column(
@@ -924,23 +914,23 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                           value: valores[i],
                           label: etiquetas[i],
                           color: valores[i] >= 70
-                              ? const Color(0xFF10B981)
-                              : const Color(0xFFFBBF24),
+                              ? AppSemanticColors.chartPrimary[0]
+                              : AppSemanticColors.chartSecondary[1],
                           destacado: valores[i] < 70,
                         ),
                       ),
                   ],
                 ),
               ),
-              const Divider(height: 14, color: _line),
+              const Divider(height: 14, color: AppColors.border),
               Row(
                 children: [
-                  const Icon(Icons.circle, size: 8, color: Color(0xFF10B981)),
+                  Icon(Icons.circle, size: 8, color: AppSemanticColors.chartPrimary[0]),
                   const SizedBox(width: 6),
                   const Expanded(
                     child: Text(
                       'Meta de registro: >70%',
-                      style: TextStyle(color: _muted, fontSize: 11),
+                      style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                     ),
                   ),
                   Expanded(
@@ -948,7 +938,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                       '$sobreMeta de ${valores.length} días sobre objetivo',
                       textAlign: TextAlign.right,
                       style: const TextStyle(
-                        color: _green,
+                        color: AppColors.brand,
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1038,9 +1028,9 @@ class _AlertCard extends StatelessWidget {
     required this.secondaryIcon,
     required this.onPrimaryAction,
     required this.onSecondaryAction,
-    this.primaryColor = _blue,
-    this.primaryBackground = _blue,
-    this.secondaryColor = _ink,
+    this.primaryColor = AppColors.inkBlue,
+    this.primaryBackground = AppColors.inkBlue,
+    this.secondaryColor = AppColors.textPrimary,
   });
 
   final String initials;
@@ -1068,8 +1058,8 @@ class _AlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isRed = severity == _AlertSeverity.red;
-    final accent = isRed ? _red : _amber;
-    final background = isRed ? _redSoft : _amberSoft;
+    final accent = isRed ? AppSemanticColors.criticalFg : AppSemanticColors.warningFg;
+    final background = isRed ? AppSemanticColors.criticalBg : AppSemanticColors.warningBg;
     final compact = MediaQuery.sizeOf(context).width < 480;
     final patientDetails = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1077,7 +1067,7 @@ class _AlertCard extends StatelessWidget {
         Text(
           patient,
           style: const TextStyle(
-            color: _ink,
+            color: AppColors.textPrimary,
             fontFamily: 'serif',
             fontSize: 18,
             fontWeight: FontWeight.w700,
@@ -1154,7 +1144,7 @@ class _AlertCard extends StatelessWidget {
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
               color: background,
-              border: Border.all(color: _line),
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Column(
@@ -1178,7 +1168,7 @@ class _AlertCard extends StatelessWidget {
                       child: Text(
                         description,
                         style: const TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontSize: 13,
                           height: 1.45,
                         ),
@@ -1187,7 +1177,7 @@ class _AlertCard extends StatelessWidget {
                   ],
                 ),
                 if (footer.isNotEmpty) ...[
-                  const Divider(height: 18, color: _line),
+                  const Divider(height: 18, color: AppColors.border),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1208,13 +1198,13 @@ class _AlertCard extends StatelessWidget {
               onPressed: onPrimaryAction,
               style: FilledButton.styleFrom(
                 backgroundColor: primaryBackground,
-                foregroundColor: primaryColor == _green
-                    ? const Color(0xFF166534)
+                foregroundColor: primaryColor == AppColors.brand
+                    ? AppColors.brand
                     : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
-                  side: primaryBackground == _greenSoft
-                      ? const BorderSide(color: Color(0xFF9BD5A4))
+                  side: primaryBackground == AppSemanticColors.successBg
+                      ? const BorderSide(color: AppSemanticColors.successFg)
                       : BorderSide.none,
                 ),
                 textStyle: const TextStyle(
@@ -1246,10 +1236,10 @@ class _AlertCard extends StatelessWidget {
               onPressed: onSecondaryAction,
               style: OutlinedButton.styleFrom(
                 foregroundColor: secondaryColor,
-                backgroundColor: secondaryColor == _muted
-                    ? const Color(0xFFF0F1ED)
+                backgroundColor: secondaryColor == AppColors.textSecondaryAlt2
+                    ? AppColors.backgroundSoft
                     : Colors.white,
-                side: const BorderSide(color: _line),
+                side: const BorderSide(color: AppColors.border),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -1299,7 +1289,7 @@ class _EstadoCarga extends StatelessWidget {
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(color: _muted, fontSize: 13),
+              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
             ),
           ),
         ],
@@ -1323,13 +1313,13 @@ class _EstadoError extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.error_outline_rounded, color: _red, size: 20),
+              const Icon(Icons.error_outline_rounded, color: AppSemanticColors.criticalFg, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   mensaje,
                   style: const TextStyle(
-                    color: _muted,
+                    color: AppColors.textSecondaryAlt2,
                     fontSize: 13,
                     height: 1.45,
                   ),
@@ -1355,7 +1345,7 @@ class _FooterInfo extends StatelessWidget {
   const _FooterInfo({
     required this.icon,
     required this.text,
-    this.color = _muted,
+    this.color = AppColors.textSecondaryAlt2,
   });
 
   final IconData icon;
@@ -1391,7 +1381,7 @@ class _SurfaceCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: _line, width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
         borderRadius: BorderRadius.circular(5),
       ),
       child: child,
@@ -1418,7 +1408,7 @@ class _InitialTile extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
@@ -1538,7 +1528,7 @@ class _BarColumn extends StatelessWidget {
           Text(
             '$value%',
             style: TextStyle(
-              color: destacado ? _amber : _green,
+              color: destacado ? AppSemanticColors.warningFg : AppColors.brand,
               fontSize: 9,
               fontWeight: FontWeight.w700,
             ),
@@ -1565,7 +1555,7 @@ class _BarColumn extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: destacado ? _amber : _muted,
+              color: destacado ? AppSemanticColors.warningFg : AppColors.textSecondaryAlt2,
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
@@ -1590,7 +1580,7 @@ class _PageHeading extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            color: _ink,
+            color: AppColors.textPrimary,
             fontSize: 20,
             fontWeight: FontWeight.w700,
             fontFamily: 'serif',
@@ -1599,7 +1589,7 @@ class _PageHeading extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
+          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
         ),
       ],
     );
@@ -1624,11 +1614,11 @@ class _FollowUpRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fondo = color == _red
-        ? _redSoft
-        : color == _green
-            ? _greenSoft
-            : _amberSoft;
+    final fondo = color == AppSemanticColors.criticalFg
+        ? AppSemanticColors.criticalBg
+        : color == AppColors.brand
+            ? AppSemanticColors.successBg
+            : AppSemanticColors.warningBg;
     return Row(
       children: [
         _InitialTile(
@@ -1644,7 +1634,7 @@ class _FollowUpRow extends StatelessWidget {
               Text(
                 patient,
                 style: const TextStyle(
-                  color: _ink,
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
                 ),
@@ -1653,7 +1643,7 @@ class _FollowUpRow extends StatelessWidget {
               Text(
                 detail,
                 style: const TextStyle(
-                  color: _muted,
+                  color: AppColors.textSecondaryAlt2,
                   fontSize: 11,
                   height: 1.4,
                 ),
@@ -1685,7 +1675,7 @@ class _LargeMetric extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            color: _green,
+            color: AppColors.brand,
             fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
@@ -1694,7 +1684,7 @@ class _LargeMetric extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _muted, fontSize: 10),
+          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 10),
         ),
       ],
     );
