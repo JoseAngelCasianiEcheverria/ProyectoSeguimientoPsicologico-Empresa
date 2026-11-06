@@ -47,7 +47,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
-  bool _mfaEnabled = true;
 
   @override
   void dispose() {
@@ -105,8 +104,23 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _openRegistration() {
-    Navigator.of(context).push(
+  /// Pide a Supabase el correo de recuperacion para el correo escrito arriba.
+  Future<void> _recuperarAcceso() async {
+    final correo = _emailController.text.trim();
+    if (correo.isEmpty) {
+      _showNotice('Escribe tu correo profesional.');
+      return;
+    }
+    final error = await _auth.recuperarAcceso(correo);
+    if (!mounted) return;
+    _showNotice(
+      error ??
+          'Si el correo esta registrado, te enviaremos un enlace para '
+              'restablecer la contrasena.',
+    );
+  }
+
+  void _openRegistration() {    Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RegisterScreen(auth: widget.auth),
       ),
@@ -190,9 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const Expanded(child: _FieldLabel('Contraseña')),
                 TextButton(
-                  onPressed: () => _showNotice(
-                    'La recuperación de acceso estará disponible al conectar el servicio de identidad.',
-                  ),
+                  onPressed: _recuperarAcceso,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -245,15 +257,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: AppColors.border, width: 1.3),
               ),
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.shield_outlined,
                     color: AppColors.inkBlue,
                     size: 24,
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  SizedBox(width: 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -267,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Solicitar código por dispositivo autorizado',
+                          'Aún no disponible: falta configurar el segundo factor.',
                           style: TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13,
@@ -276,14 +288,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Switch.adaptive(
-                    key: const Key('mfaSwitch'),
-                    value: _mfaEnabled,
+                    key: Key('mfaSwitch'),
+                    value: false,
                     activeTrackColor: AppColors.inkBlue,
-                    onChanged: (enabled) {
-                      setState(() => _mfaEnabled = enabled);
-                    },
+                    onChanged: null,
                   ),
                 ],
               ),

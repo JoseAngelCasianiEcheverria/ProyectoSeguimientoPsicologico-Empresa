@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/supabase_client.dart';
@@ -367,6 +368,42 @@ class AuthService {
       mensaje.contains('failed to fetch') ||
       mensaje.contains('network') ||
       mensaje.contains('timeout');
+
+  /// Envia el correo de recuperacion de acceso.
+  ///
+  /// Devuelve `null` si Supabase acepto la solicitud o el texto para mostrar
+  /// si fallo. Nunca revela si el correo existe: Supabase responde igual en
+  /// ambos casos y ese silencio es deliberado.
+  ///
+  /// En web el enlace vuelve al origen actual. En movil/escritorio Supabase usa
+  /// el Site URL configurado, por eso se documenta como pendiente la deep link.
+  Future<String?> recuperarAcceso(String correo) async {
+    final limpio = correo.trim().toLowerCase();
+    if (limpio.isEmpty) return 'Escribe tu correo profesional.';
+
+    try {
+      final cliente = await _cliente;
+      await cliente.auth.resetPasswordForEmail(
+        limpio,
+        redirectTo: kIsWeb ? Uri.base.origin : null,
+      );
+      return null;
+    } on AuthException catch (e) {
+      final mensaje = e.message.toLowerCase();
+      if ((e.code ?? '') == 'over_email_send_rate_limit' ||
+          mensaje.contains('rate limit')) {
+        return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+      }
+      if (_pareceSerRed(mensaje)) {
+        return 'No pudimos conectarnos. Revisa tu conexion e intenta de nuevo.';
+      }
+      return 'No pudimos enviar el correo. Intenta de nuevo.';
+    } on AppConfigException {
+      return 'La app no esta conectada a la base de datos.';
+    } catch (_) {
+      return 'No pudimos enviar el correo. Intenta de nuevo.';
+    }
+  }
 
   /// Cierra la sesion y limpia el cliente cacheado.
   Future<void> cerrarSesion() async {

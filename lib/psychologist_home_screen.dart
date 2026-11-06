@@ -185,6 +185,17 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     );
   }
 
+  /// Primera cita del paciente en la agenda cargada.
+  ///
+  /// La ficha clinica es por cita y una alerta solo trae el id del paciente,
+  /// asi que se usa su cita mas antigua como referencia. Si no aparece en la
+  /// agenda no se inventa una ficha.
+  Cita? _citaDePaciente(int idPaciente) {
+    final propias = _citas.where((c) => c.idPaciente == idPaciente).toList()
+      ..sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+    return propias.isEmpty ? null : propias.first;
+  }
+
   void _openPracticeSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -610,19 +621,6 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          if (cita.modalidad != TipoModalidad.presencial)
-            FilledButton.icon(
-              key: const Key('joinVirtualSessionButton'),
-              onPressed: () =>
-                  _showNotice('La sala virtual de $nombre abre 10 minutos antes.'),
-              icon: const Icon(Icons.videocam_outlined, size: 18),
-              label: const Text('Ingresar a Sala Virtual'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _green,
-                minimumSize: const Size(0, 48),
-              ),
-            ),
-          const SizedBox(height: 10),
           OutlinedButton.icon(
             key: const Key('quickRecordButton'),
             onPressed: () => _openFicha(cita),
@@ -903,10 +901,19 @@ List<Cita> get _citasDelDiaSeleccionado {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  key: const Key('contactPatientButton'),
-                  onPressed: () => _showNotice('Contacto seguro con $nombre.'),
-                  icon: const Icon(Icons.mail_outline, size: 16),
-                  label: const Text('Contactar'),
+                  key: const Key('openAlertRecordButton'),
+                  onPressed: () {
+                    final cita = _citaDePaciente(alerta.idPaciente);
+                    if (cita == null) {
+                      _showNotice(
+                        'No hay una cita de este paciente para abrir la ficha.',
+                      );
+                      return;
+                    }
+                    _openFicha(cita);
+                  },
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: const Text('Ver ficha'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _blue,
                     minimumSize: const Size(0, 44),
@@ -936,7 +943,6 @@ List<Cita> get _citasDelDiaSeleccionado {
   Widget _buildAvailabilityCard() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 480;
         final details = Row(
           children: [
             Container(
@@ -984,37 +990,9 @@ List<Cita> get _citasDelDiaSeleccionado {
             ),
           ],
         );
-        final action = OutlinedButton.icon(
-          onPressed: () =>
-              _showNotice('Gestión de disponibilidad y sobre-cupos.'),
-          icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-          label: const Text('Sobre-cupo urgente'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _blue,
-            side: const BorderSide(color: _blue),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
-            ),
-            textStyle: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        );
         return _SurfaceCard(
           padding: const EdgeInsets.all(14),
-          child: compact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [details, const SizedBox(height: 10), action],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: details),
-                    const SizedBox(width: 12),
-                    action,
-                  ],
-                ),
+          child: details,
         );
       },
     );

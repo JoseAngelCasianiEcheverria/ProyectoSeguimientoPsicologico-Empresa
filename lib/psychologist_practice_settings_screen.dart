@@ -97,9 +97,7 @@ class _PsychologistPracticeSettingsScreenState
   bool _teleconsultation = true;
   bool _inPerson = true;
   bool _corporate = true;
-  bool _socialSlots = true;
   bool _preSessionEvaluation = true;
-  int _socialSlotCount = 2;
   int _bufferMinutes = 10;
   String _cancellationNotice = '12 horas';
 
@@ -557,8 +555,6 @@ class _PsychologistPracticeSettingsScreenState
           ),
           const SizedBox(height: 9),
           _corporateRateCard(),
-          const SizedBox(height: 9),
-          _socialRateCard(),
         ],
       ),
     );
@@ -644,95 +640,6 @@ class _PsychologistPracticeSettingsScreenState
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _socialRateCard() {
-    return _InsetCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.volunteer_activism_outlined,
-                size: 18,
-                color: _settingsGreen,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Tarifa Social / Cupos Diferenciados',
-                      style: TextStyle(
-                        color: _settingsInk,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Honorario ajustado para casos especiales',
-                      style: TextStyle(color: _settingsMuted, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              Switch.adaptive(
-                value: _socialSlots,
-                activeTrackColor: _settingsGreen,
-                activeThumbColor: Colors.white,
-                inactiveTrackColor: const Color(0xFFD5D9D5),
-                onChanged: (value) => setState(() => _socialSlots = value),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(
-              color: _settingsPanel,
-              border: Border.all(color: _settingsLine),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Cupos activos subvencionados:',
-                    style: TextStyle(color: _settingsMuted, fontSize: 11),
-                  ),
-                ),
-                IconButton(
-                  key: const Key('decreaseSocialSlotsButton'),
-                  tooltip: 'Reducir cupos activos',
-                  onPressed: _socialSlotCount == 0
-                      ? null
-                      : () => setState(() => _socialSlotCount--),
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.remove, size: 17),
-                ),
-                Text(
-                  '$_socialSlotCount',
-                  style: const TextStyle(
-                    color: _settingsInk,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('increaseSocialSlotsButton'),
-                  tooltip: 'Aumentar cupos activos',
-                  onPressed: () => setState(() => _socialSlotCount++),
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add, size: 17),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -908,24 +815,6 @@ class _PsychologistPracticeSettingsScreenState
                     last: index == _schedules.length - 1,
                   ),
               ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('addScheduleRangeButton'),
-            onPressed: () => _showNotice(
-              'La edición de franjas se habilitará al conectar tu calendario.',
-            ),
-            icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
-            label: const Text('Agregar franja horaria'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _settingsGreen,
-              backgroundColor: _settingsPanel,
-              side: const BorderSide(color: _settingsLine),
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-              ),
             ),
           ),
         ],

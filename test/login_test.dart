@@ -28,6 +28,12 @@ class FakeAuth extends AuthService {
   /// Emails con los que se llamo, en orden.
   final List<String> correos = <String>[];
 
+  /// Correos a los que se pidio recuperar el acceso.
+  final List<String> recuperaciones = <String>[];
+
+  /// Texto de error que devolveria la recuperacion, o `null` si sale bien.
+  String? errorRecuperacion;
+
   /// Cuantas veces se cerro la sesion. Un login rechazado por rol tiene que
   /// cerrarla: si no, la cuenta queda con sesion abierta sin haber entrado.
   int cierres = 0;
@@ -36,6 +42,12 @@ class FakeAuth extends AuthService {
   Future<ResultadoLogin> iniciarSesion(String correo, String contrasena) {
     correos.add(correo);
     return futuro;
+  }
+
+  @override
+  Future<String?> recuperarAcceso(String correo) async {
+    recuperaciones.add(correo);
+    return errorRecuperacion;
   }
 
   @override
@@ -279,5 +291,51 @@ void main() {
 
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
     expect(fake.cierres, 0);
+  });
+
+  testWidgets('recuperar acceso pide el enlace con el correo escrito', (
+    tester,
+  ) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(auth: fake)));
+    await tester.enterText(
+      find.byKey(const Key('emailField')),
+      '  Alguien@Demo.test ',
+    );
+    await tester.ensureVisible(find.text('Recuperar acceso'));
+    await tester.tap(find.text('Recuperar acceso'));
+    await tester.pumpAndSettle();
+
+    expect(fake.recuperaciones, ['Alguien@Demo.test']);
+    expect(find.textContaining('te enviaremos un enlace'), findsOneWidget);
+  });
+
+  testWidgets('recuperar acceso sin correo no llama a la base', (
+    tester,
+  ) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(auth: fake)));
+    await tester.ensureVisible(find.text('Recuperar acceso'));
+    await tester.tap(find.text('Recuperar acceso'));
+    await tester.pumpAndSettle();
+
+    expect(fake.recuperaciones, isEmpty);
+    expect(find.text('Escribe tu correo profesional.'), findsOneWidget);
+  });
+
+  testWidgets('el interruptor de 2FA no promete algo que no existe', (
+    tester,
+  ) async {
+    final fake = FakeAuth(Future.value(const ResultadoLogin.ok()));
+
+    await tester.pumpWidget(MaterialApp(home: LoginScreen(auth: fake)));
+
+    final interruptor = tester.widget<Switch>(
+      find.byKey(const Key('mfaSwitch')),
+    );
+    expect(interruptor.onChanged, isNull);
+    expect(find.textContaining('Aún no disponible'), findsOneWidget);
   });
 }

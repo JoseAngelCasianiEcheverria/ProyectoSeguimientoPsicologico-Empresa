@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/perfil_psicologo.dart';
+import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 
@@ -40,14 +41,27 @@ void main() {
     expect(fake.llamadas.any((c) => c.startsWith('alertas(')), isTrue);
   });
 
+  testWidgets('la alerta abre la ficha de una cita del paciente', (
+    tester,
+  ) async {
+    await abrir(tester, fake);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('openAlertRecordButton')),
+    );
+    await tester.tap(find.byKey(const Key('openAlertRecordButton')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistClinicalRecordScreen), findsOneWidget);
+    expect(fake.llamadas.any((c) => c.startsWith('fichaDeCita(')), isTrue);
+  });
   testWidgets('muestra el paciente que viene de la base', (tester) async {
     await abrir(tester, fake);
 
-    // La cita inmediata del falso es de Jaider y es teleconsulta, asi que el
-    // boton de la sala virtual debe existir. Con datos literales no habria
-    // forma de probarlo.
+    // La cita inmediata del falso es de Jaider y es teleconsulta. La sala
+    // virtual no se muestra: no existe un enlace de videollamada que abrir.
     expect(find.text('Jaider Mercado'), findsWidgets);
-    expect(find.byKey(const Key('joinVirtualSessionButton')), findsOneWidget);
+    expect(find.byKey(const Key('joinVirtualSessionButton')), findsNothing);
   });
 
   testWidgets('muestra la cita pendiente con su motivo de la base',

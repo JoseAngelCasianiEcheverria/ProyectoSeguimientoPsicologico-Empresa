@@ -193,7 +193,8 @@ void main() {
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
     // Aparece en la proxima consulta, en la agenda y en la alerta.
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
-    expect(find.text('Ingresar a Sala Virtual'), findsOneWidget);
+    // La sala virtual no se ofrece: no hay enlace de videollamada que abrir.
+    expect(find.text('Ingresar a Sala Virtual'), findsNothing);
     expect(find.text('Agenda de Hoy'), findsOneWidget);
     expect(find.text('Alertas Clínicas Recientes'), findsOneWidget);
     // Aparece en la proxima consulta, en la agenda y en la alerta.
