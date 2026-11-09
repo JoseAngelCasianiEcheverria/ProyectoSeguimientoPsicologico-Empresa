@@ -6,8 +6,10 @@ import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'core/iniciales.dart';
+import 'core/videollamada.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/perfil_psicologo.dart';
@@ -70,7 +72,15 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   }
 
   void _openTestsInfo() {
-    _showNotice('Panel de evaluaciones: no hay tests psicometricos pendientes.');
+    _showNotice('El panel de evaluaciones todavia no esta disponible.');
+  }
+
+  Future<void> _abrirVideollamada(Cita cita) async {
+    final uri = Uri.parse(enlaceVideollamada(cita.idPsicologo));
+    final abierto = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!abierto && mounted) {
+      _showNotice('No se pudo abrir la videollamada.');
+    }
   }
 
   Future<void> _cargar() async {
@@ -257,7 +267,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -732,6 +742,10 @@ List<Cita> get _citasDelDiaSeleccionado {
                 : null,
             onVerFicha: cita.estado == EstadoCita.completada
                 ? () => _openFicha(cita)
+                : null,
+            onUnirse: cita.modalidad != TipoModalidad.presencial &&
+                    cita.estado.ocupaSlot
+                ? () => _abrirVideollamada(cita)
                 : null,
           ),
           const SizedBox(height: 8),
@@ -1428,6 +1442,7 @@ class _AgendaTile extends StatelessWidget {
     this.onCompletar,
     this.onCancelar,
     this.onVerFicha,
+    this.onUnirse,
   });
 
   final String time;
@@ -1448,12 +1463,14 @@ class _AgendaTile extends StatelessWidget {
   final VoidCallback? onCompletar;
   final VoidCallback? onCancelar;
   final VoidCallback? onVerFicha;
+  final VoidCallback? onUnirse;
 
   bool get _tieneAcciones =>
       onConfirmar != null ||
       onCompletar != null ||
       onCancelar != null ||
-      onVerFicha != null;
+      onVerFicha != null ||
+      onUnirse != null;
 
   @override
   Widget build(BuildContext context) {
@@ -1621,17 +1638,27 @@ class _AgendaTile extends StatelessWidget {
                   )
                 : null;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
       children: [
         if (ocupada)
           const Padding(
-            padding: EdgeInsets.only(right: 8),
+            padding: EdgeInsets.only(right: 2),
             child: SizedBox(
               width: 16,
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
+          ),
+        if (onUnirse != null)
+          OutlinedButton.icon(
+            onPressed: onUnirse,
+            icon: const Icon(Icons.videocam_rounded, size: 15),
+            label: const Text('Unirse'),
+            style: estilo,
           ),
         ?principal,
         if (onCancelar != null)

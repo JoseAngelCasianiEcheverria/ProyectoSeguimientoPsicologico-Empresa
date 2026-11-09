@@ -264,7 +264,7 @@ class _PsychologistPracticeSettingsScreenState
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 26),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 26),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),

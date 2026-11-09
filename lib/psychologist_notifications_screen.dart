@@ -97,7 +97,7 @@ class _PsychologistNotificationsScreenState
             onTap: () {
               mostrarAviso(
                 context,
-                'Seguimiento diario del paciente ${registro.idPaciente}: ?nimo ${registro.nivelAnimo ?? '--'}/100.',
+                'Seguimiento diario del paciente ${registro.idPaciente}: Ánimo ${registro.nivelAnimo ?? '--'}/100.',
               );
             },
           ),

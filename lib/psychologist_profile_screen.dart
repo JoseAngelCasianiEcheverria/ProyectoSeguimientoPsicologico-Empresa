@@ -403,7 +403,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
 
   Widget _cuerpo() {
     final ancho = MediaQuery.sizeOf(context).width;
-    final margen = ancho < 600 ? 18.0 : 32.0;
+    final margen = ancho < 600 ? 16.0 : 32.0;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(margen, 8, margen, 28),
       child: Center(
@@ -963,7 +963,7 @@ class _BarraGuardar extends StatelessWidget {
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: SafeArea(
         top: false,
         // `Align` con heightFactor y no `Center`: dentro de
@@ -1077,7 +1077,7 @@ class _DialogoClaveState extends State<_DialogoClave> {
     return AlertDialog(
       title: const Text('Cambiar contraseña'),
       content: SizedBox(
-        width: 360,
+        width: MediaQuery.sizeOf(context).width < 600 ? double.maxFinite : 360,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
