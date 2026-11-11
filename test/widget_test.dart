@@ -88,9 +88,13 @@ void main() {
     expect(find.byType(PsychologistHomeScreen), findsOneWidget);
     expect(find.text('Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
-    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    await tester.tap(find.byKey(const Key('navAgenda')));
+    await tester.pumpAndSettle();
+    // Aparece en la agenda y en la alerta.
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     expect(find.text('Agenda de Hoy'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('navInicio')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Perfil profesional'));
     await tester.pumpAndSettle();
@@ -191,15 +195,18 @@ void main() {
 
     expect(find.text('Yani Casiani'), findsOneWidget);
     expect(find.text('PRÓXIMA CONSULTA INMEDIATA'), findsOneWidget);
-    // Aparece en la proxima consulta, en la agenda y en la alerta.
-    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     // La sala virtual no se ofrece: no hay enlace de videollamada que abrir.
     expect(find.text('Ingresar a Sala Virtual'), findsNothing);
-    expect(find.text('Agenda de Hoy'), findsOneWidget);
     expect(find.text('Alertas Clínicas Recientes'), findsOneWidget);
-    // Aparece en la proxima consulta, en la agenda y en la alerta.
+    // Aparece en la proxima consulta y en la alerta.
     expect(find.text('Jaider Mercado'), findsWidgets);
     expect(find.text('Aviso de Confidencialidad Sanitaria'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('navAgenda')));
+    await tester.pumpAndSettle();
+    expect(find.text('Agenda de Hoy'), findsOneWidget);
+    // Aparece en la agenda.
+    expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -208,6 +215,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('navAgenda')));
+    await tester.pumpAndSettle();
     expect(find.text('Agenda de Hoy'), findsOneWidget);
     final tomorrow = DateTime.now().add(const Duration(days: 1));
     await tester.tap(find.byKey(Key('day-${tomorrow.day}')));

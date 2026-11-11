@@ -41,7 +41,12 @@ class PsychologistProfileScreen extends StatefulWidget {
     this.onLogout,
     this.cambiarClave,
     this.elegirFoto,
+    this.embedded = false,
   });
+
+  /// `true` cuando la pantalla vive dentro de una pestaña del portal: no lleva
+  /// `Scaffold` propio ni intercepta el gesto de volver.
+  final bool embedded;
 
   /// Cierre de sesion. Lo pone el Inicio, que es quien conoce el navegador
   /// raiz; sin el, la tarjeta de sesion no se dibuja.
@@ -295,6 +300,39 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      // En una pestana el estado se conserva al cambiar de tab: no hace falta
+      // interceptar el gesto de volver, pero la barra de guardar sigue visible
+      // encima de la navegacion inferior.
+      return Column(
+        children: [
+          Expanded(
+            child: SafeArea(
+              child: _cargando ? _vistaCargando() : _errorOCuerpo(),
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animacion) => SizeTransition(
+              sizeFactor: animacion,
+              alignment: Alignment.bottomCenter,
+              child: FadeTransition(opacity: animacion, child: child),
+            ),
+            child: _sucio && !_cargando
+                ? _BarraGuardar(
+                    key: const ValueKey('barraGuardar'),
+                    guardando: _guardando,
+                    onGuardar: _guardar,
+                    onDescartar: _descartar,
+                  )
+                : const SizedBox.shrink(key: ValueKey('sinBarra')),
+          ),
+        ],
+      );
+    }
+
     return PopScope(
       // Con cambios sin guardar, salir pide confirmacion. Sin esto, el gesto
       // de volver del sistema borraba el formulario sin decir nada.

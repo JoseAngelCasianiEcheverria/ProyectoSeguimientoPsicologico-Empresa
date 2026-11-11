@@ -18,7 +18,11 @@ import 'theme/tokens.dart';
 const int _diasVentana = 7;
 
 class PsychologistAlertsScreen extends StatefulWidget {
-  const PsychologistAlertsScreen({super.key});
+  const PsychologistAlertsScreen({super.key, this.embedded = false});
+
+  /// `true` cuando la pantalla vive dentro de una pestaña del portal: no lleva
+  /// su propio `Scaffold` ni boton de volver.
+  final bool embedded;
 
   @override
   State<PsychologistAlertsScreen> createState() =>
@@ -248,6 +252,37 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final contenido = SafeArea(
+      top: widget.embedded,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 18),
+                _buildTabs(),
+                const SizedBox(height: 16),
+                if (_selectedTab == 0) ...[
+                  _buildAlertas(),
+                  const SizedBox(height: 16),
+                  _buildNotaMotor(),
+                ] else if (_selectedTab == 1)
+                  _buildSeguimiento()
+                else
+                  _buildMetricas(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (widget.embedded) return contenido;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -262,34 +297,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 18),
-                  _buildTabs(),
-                  const SizedBox(height: 16),
-                  if (_selectedTab == 0) ...[
-                    _buildAlertas(),
-                    const SizedBox(height: 16),
-                    _buildNotaMotor(),
-                  ] else if (_selectedTab == 1)
-                    _buildSeguimiento()
-                  else
-                    _buildMetricas(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      body: contenido,
     );
   }
 

@@ -32,6 +32,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> irAAgenda(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('navAgenda')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('consulta la agenda y no usa datos literales', (tester) async {
     await abrir(tester, fake);
 
@@ -86,8 +91,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: PsychologistHomeScreen()));
     await tester.pump();
 
-    expect(find.text('Cargando agenda...'), findsOneWidget);
     expect(find.text('Cargando alertas...'), findsOneWidget);
+    // La agenda vive en su propia pestana y solo se arma al visitarla.
+    await tester.tap(find.byKey(const Key('navAgenda')));
+    await tester.pump();
+    expect(find.text('Cargando agenda...'), findsOneWidget);
     // Y no debe intentar pintar datos mientras espera.
     expect(find.text('Jaider Mercado'), findsNothing);
 
@@ -104,13 +112,15 @@ void main() {
   testWidgets('sin citas dice que no hay, no que se rompio', (tester) async {
     await abrir(tester, FakePsicologoData(citas: <Cita>[]));
 
-    expect(find.text('No hay citas para este dia.'), findsOneWidget);
     expect(find.text('No tienes consultas pendientes.'), findsOneWidget);
+    await irAAgenda(tester);
+    expect(find.text('No hay citas para este dia.'), findsOneWidget);
     expect(find.textContaining('Cargando'), findsNothing);
   });
 
   testWidgets('con error ofrece reintentar y explica', (tester) async {
     await abrir(tester, FakePsicologoData(fallaAlCargar: true));
+    await irAAgenda(tester);
 
     expect(find.text('Reintentar'), findsWidgets);
     // El mensaje de error no puede quedar en blanco ni ser generico.
@@ -121,6 +131,7 @@ void main() {
       (tester) async {
     final intermitente = _Intermitente(fallaPrimero: true);
     await abrir(tester, intermitente);
+    await irAAgenda(tester);
 
     expect(intermitente.intentos, 1);
     await tester.tap(find.text('Reintentar').first);
@@ -184,6 +195,7 @@ void main() {
 
   testWidgets('sin citas, el contador de pacientes no inventa', (tester) async {
     await abrir(tester, FakePsicologoData(citas: <Cita>[]));
+    await irAAgenda(tester);
 
     expect(find.text('Sin pacientes'), findsOneWidget);
     expect(find.textContaining('restantes'), findsNothing);
@@ -214,6 +226,7 @@ void main() {
       ),
     ];
     await abrir(tester, fake);
+    await irAAgenda(tester);
 
     // 3 pacientes distintos entre 4 citas.
     expect(find.text('3 pacientes'), findsOneWidget);
@@ -358,6 +371,7 @@ void main() {
     ]);
 
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     Finder enAgenda(String texto) => find.descendant(
           of: find.byKey(const Key('agendaLista')),
@@ -384,6 +398,7 @@ void main() {
     await abrir(tester, fake);
 
     // La cita del dia +1 (Karen, id 3) debe existir en el rango.
+    await irAAgenda(tester);
     await tester.tap(find.byKey(const Key('dia-1')));
     await tester.pumpAndSettle();
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
@@ -411,6 +426,7 @@ void main() {
       citas: <Cita>[citaDeHoy(70, EstadoCita.pendiente)],
     );
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
@@ -426,6 +442,7 @@ void main() {
       citas: <Cita>[citaDeHoy(71, EstadoCita.confirmada)],
     );
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     await tester.tap(find.text('Completar'));
     await tester.pumpAndSettle();
@@ -440,6 +457,7 @@ void main() {
       citas: <Cita>[citaDeHoy(72, EstadoCita.confirmada)],
     );
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.pumpAndSettle();
@@ -462,6 +480,7 @@ void main() {
       citas: <Cita>[citaDeHoy(73, EstadoCita.confirmada)],
     );
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.pumpAndSettle();
@@ -481,6 +500,7 @@ void main() {
       errorAlGuardar: 'Sin permiso sobre la cita.',
     );
     await abrir(tester, fuente);
+    await irAAgenda(tester);
 
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();

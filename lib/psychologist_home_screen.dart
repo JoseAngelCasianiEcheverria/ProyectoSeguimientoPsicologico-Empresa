@@ -6,6 +6,7 @@ import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/bottom_nav.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/iniciales.dart';
@@ -28,6 +29,12 @@ class PsychologistHomeScreen extends StatefulWidget {
 class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   int _selectedDayOffset = 0;
 
+  /// Pestaña visible del portal. Se construye de forma perezosa: una pestaña
+  /// solo se arma cuando se visita, así su pantalla no consulta la base antes
+  /// de tiempo (alertas y perfil cargan por su cuenta).
+  int _tab = 0;
+  final Set<int> _visitadas = <int>{0};
+
   // Estado de la carga. Antes estas pantallas tenian los datos escritos a mano
   // en el codigo; ahora se piden a la capa de datos, y hace falta un estado
   // para cuando todavia no llego, cuando fallo, o cuando no hay nada.
@@ -45,31 +52,29 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   /// Id de la cita cuyo estado se esta guardando, si hay una en curso.
   int? _cambiandoCita;
 
-  final ScrollController _scrollController = ScrollController();
-  final GlobalKey _agendaKey = GlobalKey();
-
   @override
   void initState() {
     super.initState();
     _cargar();
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
+  void _cambiarTab(int indice) {
+    if (indice == _tab) return;
+    final veniaDeDatos = _tab == 2 || _tab == 3;
+    setState(() {
+      _tab = indice;
+      _visitadas.add(indice);
+    });
+    // Perfil y alertas escriben datos: al volver a Inicio los contadores y el
+    // nombre del encabezado pueden haber cambiado.
+    if (indice == 0 && veniaDeDatos) _cargar();
   }
 
-  void _scrollToAgenda() {
-    final contexto = _agendaKey.currentContext;
-    if (contexto != null) {
-      Scrollable.ensureVisible(
-        contexto,
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOut,
-      );
-    }
-  }
+  void _irAAgenda() => _cambiarTab(1);
+
+  void _irAAlertas() => _cambiarTab(2);
+
+  void _irAPerfil() => _cambiarTab(3);
 
   void _openTestsInfo() {
     _showNotice('El panel de evaluaciones todavia no esta disponible.');
@@ -235,108 +240,160 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   }
 
   Future<void> _openProfile() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PsychologistProfileScreen(onLogout: widget.onLogout),
-      ),
-    );
-    // El nombre del encabezado se lee de `usuario`: si se edito en el perfil,
-    // sin recargar el Inicio seguiria mostrando el anterior.
-    if (mounted) _cargar();
+    _irAPerfil();
   }
 
   Future<void> _openAlerts() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const PsychologistAlertsScreen(),
-      ),
-    );
-    // Al volver, el contador de alertas del panel puede haber cambiado: en la
-    // pantalla de alertas se pueden atender o descartar. Sin recargar, el
-    // Inicio mostraria un numero viejo.
-    if (mounted) _cargar();
+    _irAAlertas();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildProfileHeader(),
-                  const SizedBox(height: 16),
-                  _buildDateSelector(),
-                  const SizedBox(height: 14),
-                  _buildSummaryCards(),
-                  const SizedBox(height: 22),
-                  _SectionHeading(
-                    // El titulo y la etiqueta salian fijos y mentian: decian
-                    // 'INMEDIATA' y 'En 30 min' con la agenda vacia. Ahora
-                    // dependen de si hay una cita pendiente de verdad.
-                    title: _cargando
-                        ? 'PRÓXIMA CONSULTA'
-                        : (_proximaCita != null
-                            ? 'PRÓXIMA CONSULTA INMEDIATA'
-                            : 'SIN CONSULTAS PROGRAMADAS'),
-                    icon: Icons.square_rounded,
-                    trailing: _proximaCita == null
-                        ? null
-                        : _Tag(
-                            label: _etiquetaCuentaAtras(_proximaCita!),
-                            foreground: AppColors.inkBlue,
-                            background: AppColors.backgroundSoft,
-                          ),
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          for (var i = 0; i < 4; i++)
+            _visitadas.contains(i) ? _tabView(i) : const SizedBox.shrink(),
+        ],
+      ),
+      bottomNavigationBar: BottomNav(
+        selectedIndex: _tab,
+        onDestinationSelected: _cambiarTab,
+        items: const [
+          BottomNavItem(
+            key: Key('navInicio'),
+            icon: Icons.dashboard_outlined,
+            selectedIcon: Icons.dashboard_rounded,
+            label: 'Inicio',
+          ),
+          BottomNavItem(
+            key: Key('navAgenda'),
+            icon: Icons.calendar_month_outlined,
+            selectedIcon: Icons.calendar_month_rounded,
+            label: 'Agenda',
+          ),
+          BottomNavItem(
+            key: Key('navAlertas'),
+            icon: Icons.warning_amber_outlined,
+            selectedIcon: Icons.warning_amber_rounded,
+            label: 'Alertas',
+          ),
+          BottomNavItem(
+            key: Key('navPerfil'),
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
+            label: 'Perfil',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabView(int indice) {
+    return switch (indice) {
+      0 => _buildInicioTab(),
+      1 => _buildAgendaTab(),
+      2 => const PsychologistAlertsScreen(embedded: true),
+      _ => PsychologistProfileScreen(
+          onLogout: widget.onLogout,
+          embedded: true,
+        ),
+    };
+  }
+
+  Widget _buildInicioTab() {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildProfileHeader(),
+                const SizedBox(height: 18),
+                _buildSummaryCards(),
+                const SizedBox(height: 22),
+                _SectionHeading(
+                  // El titulo y la etiqueta salian fijos y mentian: decian
+                  // 'INMEDIATA' y 'En 30 min' con la agenda vacia. Ahora
+                  // dependen de si hay una cita pendiente de verdad.
+                  title: _cargando
+                      ? 'PRÓXIMA CONSULTA'
+                      : (_proximaCita != null
+                          ? 'PRÓXIMA CONSULTA INMEDIATA'
+                          : 'SIN CONSULTAS PROGRAMADAS'),
+                  icon: Icons.square_rounded,
+                  trailing: _proximaCita == null
+                      ? null
+                      : _Tag(
+                          label: _etiquetaCuentaAtras(_proximaCita!),
+                          foreground: AppColors.inkBlue,
+                          background: AppColors.backgroundSoft,
+                        ),
+                ),
+                const SizedBox(height: 10),
+                _buildNextAppointment(),
+                const SizedBox(height: 22),
+                _SectionHeading(
+                  title: 'Alertas Clínicas Recientes',
+                  // Decia '1 Activa' siempre, y contradecía el ALERTAS 0 de
+                  // arriba cuando no habia ninguna.
+                  trailing: _cargando || _alertasAbiertas == 0
+                      ? null
+                      : _Tag(
+                          label: _alertasAbiertas == 1
+                              ? '1 Activa'
+                              : '$_alertasAbiertas Activas',
+                          foreground: AppSemanticColors.criticalFg,
+                          background: AppSemanticColors.criticalBg,
+                        ),
+                  serif: true,
+                ),
+                const SizedBox(height: 10),
+                _buildRecentAlert(),
+                const SizedBox(height: 18),
+                _buildAvailabilityCard(),
+                const SizedBox(height: 18),
+                const _ConfidentialityNotice(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAgendaTab() {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SectionHeading(
+                  title: _selectedDayOffset == 0
+                      ? 'Agenda de Hoy'
+                      : 'Agenda del ${_weekdayNames[(_today.weekday - 1 + _selectedDayOffset) % 7].toLowerCase()}',
+                  // El '3 pacientes restantes' estaba fijo en el codigo.
+                  // Sale de los datos.
+                  trailing: Text(
+                    _cargando ? '' : _textoPacientesAgenda,
+                    style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
                   ),
-                  const SizedBox(height: 10),
-                  _buildNextAppointment(),
-                  const SizedBox(height: 22),
-                  _SectionHeading(
-                    key: _agendaKey,
-                    title: _selectedDayOffset == 0
-                        ? 'Agenda de Hoy'
-                        : 'Agenda del ${_weekdayNames[(_today.weekday - 1 + _selectedDayOffset) % 7].toLowerCase()}',
-                    // El '3 pacientes restantes' estaba fijo en el codigo.
-                    // Sale de los datos.
-                    trailing: Text(
-                      _cargando ? '' : _textoPacientesAgenda,
-                      style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
-                    ),
-                    serif: true,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildAgenda(),
-                  const SizedBox(height: 22),
-                  _SectionHeading(
-                    title: 'Alertas Clínicas Recientes',
-                    // Decia '1 Activa' siempre, y contradecía el ALERTAS 0 de
-                    // arriba cuando no habia ninguna.
-                    trailing: _cargando || _alertasAbiertas == 0
-                        ? null
-                        : _Tag(
-                            label: _alertasAbiertas == 1
-                                ? '1 Activa'
-                                : '$_alertasAbiertas Activas',
-                            foreground: AppSemanticColors.criticalFg,
-                            background: AppSemanticColors.criticalBg,
-                          ),
-                    serif: true,
-                  ),
-                  const SizedBox(height: 10),
-                  _buildRecentAlert(),
-                  const SizedBox(height: 18),
-                  _buildAvailabilityCard(),
-                  const SizedBox(height: 18),
-                  const _ConfidentialityNotice(),
-                ],
-              ),
+                  serif: true,
+                ),
+                const SizedBox(height: 12),
+                _buildDateSelector(),
+                const SizedBox(height: 14),
+                _buildAgenda(),
+              ],
             ),
           ),
         ),
@@ -500,7 +557,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             value: _cargando ? '--' : '$citasHoy',
             subtitle: 'Proximos dias',
             color: AppColors.brand,
-            onTap: _scrollToAgenda,
+            onTap: _irAAgenda,
           ),
         ),
         const SizedBox(width: 8),
@@ -1344,7 +1401,6 @@ class _SummaryCard extends StatelessWidget {
 
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading({
-    super.key,
     required this.title,
     this.trailing,
     this.icon,
