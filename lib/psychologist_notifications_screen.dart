@@ -60,7 +60,7 @@ class _PsychologistNotificationsScreenState
             icono: Icons.warning_amber_rounded,
             titulo: 'Alerta ${alerta.severidad.etiqueta} · '
                 '${alerta.nombrePaciente ?? 'Paciente'}',
-            detalle: alerta.motivo,
+            detalle: alerta.motivoClaro,
             color: AppSemanticColors.criticalFg,
             onTap: () {
               Navigator.of(context).push(
@@ -239,8 +239,8 @@ class _PsychologistNotificationsScreenState
           const EmptyState(
             icon: Icons.notifications_none_rounded,
             title: 'Sin notificaciones',
-            message: 'No hay alertas abiertas, citas en 48 horas ni '
-                'seguimientos críticos.',
+            message: 'No tienes alertas abiertas, citas en las próximas '
+                '48 horas ni seguimientos pendientes.',
           ),
         ],
         _seccion('Hoy', hoy),

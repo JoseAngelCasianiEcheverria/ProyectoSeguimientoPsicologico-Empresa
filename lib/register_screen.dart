@@ -38,6 +38,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   };
   _PracticeMode _practiceMode = _PracticeMode.organization;
   bool _enviando = false;
+  bool _verContrasena = false;
+  bool _verConfirmacion = false;
 
   @override
   void dispose() {
@@ -213,7 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             key: const Key('campoNombre'),
             label: 'Nombre completo',
             controller: _nameController,
-            hint: 'Lic. Yani Casiani',
+            hint: 'Lic. nombre Apellido',
             icon: Icons.person_outline_rounded,
             validator: _requiredValidator('Ingresa tu nombre completo.'),
           ),
@@ -256,7 +258,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             key: const Key('campoCorreo'),
             label: 'Correo institucional o profesional',
             controller: _emailController,
-            hint: 'y.casiani@saludintegral.org',
+            hint: 'ejemplo@mindjora.org',
             icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
@@ -273,7 +275,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             key: const Key('campoTelefono'),
             label: 'Teléfono de contacto',
             controller: _phoneController,
-            hint: '+51 900 000 000',
+            hint: '+57 000 0000000',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             validator: (value) {
@@ -304,7 +306,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _passwordController,
             hint: 'Mínimo 8 caracteres',
             icon: Icons.lock_outline_rounded,
-            obscureText: true,
+            obscureText: !_verContrasena,
+            suffix: IconButton(
+              key: const Key('registerPasswordToggle'),
+              onPressed: () =>
+                  setState(() => _verContrasena = !_verContrasena),
+              tooltip: _verContrasena
+                  ? 'Ocultar contraseña'
+                  : 'Mostrar contraseña',
+              icon: Icon(
+                _verContrasena
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+              ),
+            ),
             validator: (value) {
               final clave = value ?? '';
               if (clave.length < 8) {
@@ -327,7 +343,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             controller: _confirmController,
             hint: 'La misma contraseña',
             icon: Icons.lock_reset_rounded,
-            obscureText: true,
+            obscureText: !_verConfirmacion,
+            suffix: IconButton(
+              key: const Key('registerConfirmToggle'),
+              onPressed: () =>
+                  setState(() => _verConfirmacion = !_verConfirmacion),
+              tooltip: _verConfirmacion
+                  ? 'Ocultar contraseña'
+                  : 'Mostrar contraseña',
+              icon: Icon(
+                _verConfirmacion
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+              ),
+            ),
             validator: (value) {
               if (value != _passwordController.text) {
                 return 'Las contraseñas no coinciden.';

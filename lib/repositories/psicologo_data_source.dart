@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
 import '../models/ficha_clinica.dart';
+import '../models/mensaje_chat.dart';
 import '../models/perfil_psicologo.dart';
 import '../models/tarea.dart';
 import 'psicologo_repository.dart';
@@ -94,6 +95,28 @@ abstract interface class PsicologoDataSource {
   /// otra: las alertas las crea el trigger de la base y el psicologo no las
   /// edita, solo las cierra.
   Future<void> cambiarEstadoAlerta(int idAlerta, EstadoAlerta estado);
+
+  /// Mensajes del hilo privado entre el psicologo y un paciente.
+  ///
+  /// El hilo es unico por par: no hay que abrirlo ni crearlo antes.
+  Future<List<MensajeChat>> mensajesChat(int idPsicologo, int idPaciente);
+
+  /// Envia un mensaje al hilo del paciente.
+  ///
+  /// La base decide quien puede escribir con la RLS; si deja el INSERT en cero
+  /// filas se lanza [RepositoryException].
+  Future<void> enviarMensajeChat({
+    required int idPsicologo,
+    required int idPaciente,
+    required String texto,
+  });
+
+  /// Escucha mensajes nuevos del hilo y devuelve la funcion para cancelar.
+  Future<void Function()> escucharChat(
+    int idPsicologo,
+    int idPaciente,
+    void Function() alCambiar,
+  );
 
   /// Registros diarios de animo de los pacientes del psicologo.
   ///

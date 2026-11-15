@@ -44,7 +44,8 @@ void main() {
     // El nombre y el texto vienen de la fila de `alerta`.
     expect(find.text('Jaider Mercado'), findsWidgets);
     expect(
-      find.text('Animo bajo en 3 dias consecutivos (ultimo registro: 12 de 100).'),
+      find.text('Tuvo 3 días seguidos con ánimo bajo. El último registro '
+          'fue de 12 puntos sobre 100.'),
       findsOneWidget,
     );
     // La tarjeta lleva la severidad real, no la del diseño.
@@ -73,7 +74,23 @@ void main() {
     );
     expect(find.text('Alerta marcada como atendida.'), findsOneWidget);
     // La de Jaider salio de la lista: solo queda la de Karen.
-    expect(find.text('Animo bajo en 3 dias consecutivos (ultimo registro: 12 de 100).'), findsNothing);
+    expect(find.textContaining('días seguidos con ánimo bajo'), findsNothing);
+  });
+
+  testWidgets('atender alerta abre el chat y la deja atendida', (tester) async {
+    await abrir(tester, fake);
+
+    final boton = find.text('Atender alerta').first;
+    await tester.ensureVisible(boton);
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+
+    expect(
+      fake.llamadas.any((c) => c.startsWith('cambiarEstadoAlerta(2, ATENDIDA)')),
+      isTrue,
+    );
+    expect(fake.llamadas, contains('mensajesChat(19, 21)'));
+    expect(find.text('Conversación privada'), findsOneWidget);
   });
 
   testWidgets('descartar cambia el estado de la alerta', (tester) async {
@@ -97,7 +114,7 @@ void main() {
     final sinAlertas = FakePsicologoData(alertas_: const <Alerta>[]);
     await abrir(tester, sinAlertas);
 
-    expect(find.textContaining('Sin alertas abiertas'), findsOneWidget);
+    expect(find.textContaining('No hay alertas por ahora'), findsOneWidget);
     expect(find.text('Marcar atendida'), findsNothing);
   });
 

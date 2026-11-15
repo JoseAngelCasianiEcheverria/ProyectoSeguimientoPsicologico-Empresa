@@ -6,7 +6,6 @@ import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
-import 'package:mindjora_clinica/shared/widgets/bottom_nav.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/iniciales.dart';
@@ -14,6 +13,7 @@ import 'core/videollamada.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/perfil_psicologo.dart';
+import 'theme/portal_psicologo_theme.dart';
 import 'theme/tokens.dart';
 
 
@@ -77,7 +77,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   void _irAPerfil() => _cambiarTab(3);
 
   void _openTestsInfo() {
-    _showNotice('El panel de evaluaciones todavia no esta disponible.');
+    _showNotice('Los tests todavía no están disponibles.');
   }
 
   Future<void> _abrirVideollamada(Cita cita) async {
@@ -249,44 +249,21 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          for (var i = 0; i < 4; i++)
-            _visitadas.contains(i) ? _tabView(i) : const SizedBox.shrink(),
-        ],
-      ),
-      bottomNavigationBar: BottomNav(
-        selectedIndex: _tab,
-        onDestinationSelected: _cambiarTab,
-        items: const [
-          BottomNavItem(
-            key: Key('navInicio'),
-            icon: Icons.dashboard_outlined,
-            selectedIcon: Icons.dashboard_rounded,
-            label: 'Inicio',
-          ),
-          BottomNavItem(
-            key: Key('navAgenda'),
-            icon: Icons.calendar_month_outlined,
-            selectedIcon: Icons.calendar_month_rounded,
-            label: 'Agenda',
-          ),
-          BottomNavItem(
-            key: Key('navAlertas'),
-            icon: Icons.warning_amber_outlined,
-            selectedIcon: Icons.warning_amber_rounded,
-            label: 'Alertas',
-          ),
-          BottomNavItem(
-            key: Key('navPerfil'),
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
-            label: 'Perfil',
-          ),
-        ],
+    return Theme(
+      data: portalTheme(context),
+      child: Scaffold(
+        backgroundColor: PortalColors.canvas,
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            for (var i = 0; i < 4; i++)
+              _visitadas.contains(i) ? _tabView(i) : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: _PortalNav(
+          selectedIndex: _tab,
+          onDestinationSelected: _cambiarTab,
+        ),
       ),
     );
   }
@@ -313,6 +290,11 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: _BrandMark(),
+                ),
+                const SizedBox(height: 14),
                 _buildProfileHeader(),
                 const SizedBox(height: 18),
                 _buildSummaryCards(),
@@ -326,13 +308,12 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                       : (_proximaCita != null
                           ? 'PRÓXIMA CONSULTA INMEDIATA'
                           : 'SIN CONSULTAS PROGRAMADAS'),
-                  icon: Icons.square_rounded,
                   trailing: _proximaCita == null
                       ? null
                       : _Tag(
                           label: _etiquetaCuentaAtras(_proximaCita!),
-                          foreground: AppColors.inkBlue,
-                          background: AppColors.backgroundSoft,
+                          foreground: PortalColors.forest,
+                          background: PortalColors.sage,
                         ),
                 ),
                 const SizedBox(height: 10),
@@ -348,8 +329,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                           label: _alertasAbiertas == 1
                               ? '1 Activa'
                               : '$_alertasAbiertas Activas',
-                          foreground: AppSemanticColors.criticalFg,
-                          background: AppSemanticColors.criticalBg,
+                          foreground: PortalColors.alertFg,
+                          background: PortalColors.claySoft,
                         ),
                   serif: true,
                 ),
@@ -385,7 +366,7 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   // Sale de los datos.
                   trailing: Text(
                     _cargando ? '' : _textoPacientesAgenda,
-                    style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
+                    style: const TextStyle(color: PortalColors.inkSoft, fontSize: 13),
                   ),
                   serif: true,
                 ),
@@ -407,120 +388,157 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     // El encabezado se construye con lo que hay, no con lo que se supone. Sin
     // perfil muestra un marcador, nunca un nombre de relleno.
     final nombre = perfil?.nombre;
+    final descripcion = perfil?.descripcion ?? '';
     final iniciales = nombre == null || nombre.isEmpty ? '--' : _iniciales(nombre);
 
-    return Row(
-      children: [
-        Tooltip(
-          message: 'Mi perfil',
-          child: InkWell(
-            key: const Key('openProfileButton'),
-            onTap: _openProfile,
-            customBorder: const CircleBorder(),
-            child: _Avatar(
-              initials: iniciales,
-              background: AppColors.backgroundSoft,
-              size: 54,
-              fotoUrl: perfil?.fotoUrl,
-            ),
-          ),
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [PortalColors.forest, PortalColors.forestDeep],
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 7,
-                children: [
-                  Text(
-                    nombre ?? 'Cargando perfil...',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 22,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'serif',
+        borderRadius: BorderRadius.circular(PortalShape.hero),
+        boxShadow: PortalShadows.hero,
+      ),
+      child: Stack(
+        children: [
+          // Los anillos decorativos dan profundidad sin tapar informacion.
+          const Positioned(
+            top: -90,
+            right: -70,
+            child: _Ring(size: 220, opacity: .10),
+          ),
+          const Positioned(
+            bottom: -80,
+            right: 70,
+            child: _Ring(size: 150, opacity: .08),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 12, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Tooltip(
+                      message: 'Mi perfil',
+                      child: InkWell(
+                        key: const Key('openProfileButton'),
+                        onTap: _openProfile,
+                        customBorder: const CircleBorder(),
+                        child: _Avatar(
+                          initials: iniciales,
+                          background: PortalColors.cream,
+                          size: 58,
+                          fotoUrl: perfil?.fotoUrl,
+                          borderColor: Colors.white24,
+                        ),
+                      ),
                     ),
-                  ),
-                  // La insignia de verificado daba a entender que la
-                  // habilitacion estaba comprobada contra el registro. No hay
-                  // columna que lo compruebe, asi que se quita.
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                perfil?.descripcion ?? '',
-                style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          key: const Key('openNotificationsButton'),
-          tooltip: 'Notificaciones',
-          onPressed: _openNotifications,
-          icon: Badge(
-            isLabelVisible: _alertasAbiertas > 0,
-            label: Text('$_alertasAbiertas'),
-            child: const Icon(Icons.notifications_none_rounded, color: AppColors.inkBlue),
-          ),
-          style: IconButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            side: const BorderSide(color: AppColors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            nombre ?? 'Cargando perfil...',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: PortalColors.cream,
+                              fontSize: 21,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: 'serif',
+                            ),
+                          ),
+                          if (descripcion.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              descripcion,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: PortalColors.cream.withValues(alpha: .72),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<_ProfileAction>(
+                      tooltip: 'Perfil profesional',
+                      iconColor: PortalColors.cream,
+                      onSelected: (action) {
+                        if (action == _ProfileAction.logout) {
+                          widget.onLogout?.call();
+                        } else {
+                          _openProfile();
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: _ProfileAction.profile,
+                          child: ListTile(
+                            leading: Icon(Icons.person_outline_rounded),
+                            title: Text('Mi perfil'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _ProfileAction.logout,
+                          child: ListTile(
+                            leading: Icon(Icons.logout_rounded),
+                            title: Text('Cerrar sesión'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(
+                          Icons.more_vert_rounded,
+                          color: PortalColors.cream,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HeroAction(
+                        key: const Key('openNotificationsButton'),
+                        icon: Icons.notifications_none_rounded,
+                        label: 'Notificaciones',
+                        badge: _alertasAbiertas,
+                        onTap: _openNotifications,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HeroAction(
+                        key: const Key('refreshAgendaButton'),
+                        icon: Icons.sync_rounded,
+                        label: 'Actualizar',
+                        onTap: _cargar,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          key: const Key('refreshAgendaButton'),
-          tooltip: 'Actualizar agenda',
-          onPressed: _cargar,
-          icon: const Icon(Icons.sync_rounded, color: AppColors.inkBlue),
-          style: IconButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            side: const BorderSide(color: AppColors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        ),
-        PopupMenuButton<_ProfileAction>(
-          tooltip: 'Perfil profesional',
-          onSelected: (action) {
-            if (action == _ProfileAction.logout) {
-              widget.onLogout?.call();
-            } else {
-              _openProfile();
-            }
-          },
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: _ProfileAction.profile,
-              child: ListTile(
-                leading: Icon(Icons.person_outline_rounded),
-                title: Text('Mi perfil'),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            PopupMenuItem(
-              value: _ProfileAction.logout,
-              child: ListTile(
-                leading: Icon(Icons.logout_rounded),
-                title: Text('Cerrar sesión'),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ],
-                child: const Icon(Icons.more_vert_rounded, color: AppColors.inkBlue),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
 
   Widget _buildDateSelector() {
     return Row(
@@ -555,8 +573,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             icon: Icons.calendar_month_outlined,
             label: 'CITAS',
             value: _cargando ? '--' : '$citasHoy',
-            subtitle: 'Proximos dias',
-            color: AppColors.brand,
+            subtitle: 'Próximos días',
+            color: PortalColors.forest,
+            background: PortalColors.sage,
             onTap: _irAAgenda,
           ),
         ),
@@ -567,8 +586,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             icon: Icons.warning_amber_rounded,
             label: 'ALERTAS',
             value: _cargando ? '--' : '$alertasAbiertas',
-            subtitle: 'Preventiva activa',
-            color: AppSemanticColors.criticalFg,
+            subtitle: 'Por revisar',
+            color: PortalColors.alertFg,
+            background: PortalColors.claySoft,
             onTap: _openAlerts,
           ),
         ),
@@ -580,7 +600,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             label: 'TESTS',
             value: '--',
             subtitle: 'Completados',
-            color: AppColors.brand,
+            color: PortalColors.ink,
+            background: PortalColors.sand,
             onTap: _openTestsInfo,
           ),
         ),
@@ -609,14 +630,22 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
-            const Icon(Icons.event_busy_outlined, color: AppColors.textSecondaryAlt2, size: 20),
+            const Icon(
+              Icons.event_busy_outlined,
+              color: PortalColors.inkSoft,
+              size: 20,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 _error != null
                     ? 'No se pudo consultar la agenda.'
                     : 'No tienes consultas pendientes.',
-                style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
+                style: const TextStyle(
+                  color: PortalColors.inkSoft,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -625,17 +654,53 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     }
 
     final nombre = cita.nombrePaciente ?? 'Paciente';
-    return _SurfaceCard(
+    final hora = _hora(cita.fechaHora);
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PortalColors.surface,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+        boxShadow: PortalShadows.card,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Avatar(
-                initials: _iniciales(nombre),
-                background: AppColors.backgroundSoft,
-                size: 56,
+              // La hora como sello: es lo primero que busca el profesional.
+              Container(
+                width: 74,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: PortalColors.forest,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      hora,
+                      style: const TextStyle(
+                        color: PortalColors.cream,
+                        fontSize: 18,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'serif',
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'HRS',
+                      style: TextStyle(
+                        color: PortalColors.cream.withValues(alpha: .65),
+                        fontSize: 9,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -644,28 +709,39 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
                   children: [
                     Text(
                       nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 20,
+                        color: PortalColors.ink,
+                        fontSize: 19,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'serif',
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
+                    // Wrap y no Row: en pantallas angostas el motivo y la
+                    // modalidad no caben en una linea.
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 3,
+                      spacing: 7,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          cita.modalidad.etiqueta,
-                          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
+                          cita.motivoConsulta ?? 'Consulta',
+                          style: const TextStyle(
+                            color: PortalColors.inkSoft,
+                            fontSize: 12.5,
+                          ),
                         ),
                         const _Dot(),
                         Text(
-                          cita.motivoConsulta ?? 'Consulta',
-                          style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
+                          cita.modalidad.etiqueta,
+                          style: const TextStyle(
+                            color: PortalColors.forest,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -674,57 +750,24 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          // Wrap y no Row: en pantallas angostas la hora y la modalidad no
-          // caben en una linea y una Row desborda 23 px. Wrap salta de linea.
-          Wrap(
-            spacing: 12,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.schedule_outlined, color: AppColors.textSecondaryAlt2, size: 16),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${_hora(cita.fechaHora)} hrs',
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.lock_outline, color: AppColors.textSecondaryAlt2, size: 15),
-                  const SizedBox(width: 6),
-                  Text(
-                    cita.modalidad.etiqueta,
-                    style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
+          const SizedBox(height: 15),
+          FilledButton.icon(
             key: const Key('quickRecordButton'),
             onPressed: () => _openFicha(cita),
             icon: const Icon(Icons.description_outlined, size: 18),
-            label: const Text('Ficha Rapida'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.inkBlue,
-              minimumSize: const Size(0, 48),
+            label: const Text('Ficha Rápida'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
 
   /// Citas que caen en el dia que esta seleccionado en la tira de fechas.
 ///
@@ -763,10 +806,10 @@ List<Cita> get _citasDelDiaSeleccionado {
     }
     final citasDelDia = _citasDelDiaSeleccionado;
     if (_citas.isEmpty) {
-      return const _AgendaEstado(mensaje: 'No hay citas para este dia.');
+      return const _AgendaEstado(mensaje: 'No tienes citas este día.');
     }
     if (citasDelDia.isEmpty) {
-      return const _AgendaEstado(mensaje: 'No hay citas para este dia.');
+      return const _AgendaEstado(mensaje: 'No tienes citas este día.');
     }
 
     return Column(
@@ -780,13 +823,13 @@ List<Cita> get _citasDelDiaSeleccionado {
             patient: cita.nombrePaciente ?? 'Paciente',
             description: cita.motivoConsulta ?? cita.modalidad.etiqueta,
             tag: _etiquetaAgenda(cita),
-            tagColor: cita.estado.ocupaSlot ? AppColors.brand : AppColors.textSecondaryAlt2,
+            tagColor: cita.estado.ocupaSlot ? PortalColors.forest : PortalColors.inkSoft,
             completed: cita.estado == EstadoCita.completada,
             highlighted:
                 cita.estado == EstadoCita.confirmada && cita.esFutura(),
             statusText: _textoEstado(cita),
             statusIcon: _iconoEstado(cita),
-            statusColor: cita.estado == EstadoCita.cancelada ? AppSemanticColors.criticalFg : AppColors.brand,
+            statusColor: cita.estado == EstadoCita.cancelada ? PortalColors.alertFg : PortalColors.forest,
             ocupada: _cambiandoCita == cita.id,
             onConfirmar: cita.estado == EstadoCita.pendiente
                 ? () => _cambiarEstadoCita(cita, EstadoCita.confirmada)
@@ -818,7 +861,7 @@ List<Cita> get _citasDelDiaSeleccionado {
         EstadoCita.completada => 'Realizada',
         EstadoCita.cancelada => 'Cita cancelada',
         EstadoCita.confirmada =>
-          '${cita.modalidad.etiqueta} • Listo para iniciar',
+          '${cita.modalidad.etiqueta} · Listo para iniciar',
         EstadoCita.pendiente => cita.modalidad.etiqueta,
       };
 
@@ -905,16 +948,20 @@ List<Cita> get _citasDelDiaSeleccionado {
 
     final alerta = _alertaPrincipal;
     if (alerta == null) {
-    return const _SurfaceCard(
+      return const _SurfaceCard(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: Row(
           children: [
-            Icon(Icons.verified_outlined, color: AppColors.brand, size: 20),
+            Icon(Icons.verified_outlined, color: PortalColors.forest, size: 20),
             SizedBox(width: 12),
             Expanded(
               child: Text(
                 'Sin alertas abiertas.',
-                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
+                style: TextStyle(
+                  color: PortalColors.inkSoft,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
@@ -925,23 +972,29 @@ List<Cita> get _citasDelDiaSeleccionado {
     final nombre = alerta.nombrePaciente ?? 'Paciente';
     final horas = DateTime.now().difference(alerta.fechaAlerta).inHours;
 
-    return _SurfaceCard(
-      padding: const EdgeInsets.all(14),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PortalColors.claySoft,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+      ),
       child: Column(
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(7),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppSemanticColors.criticalBg,
-                  borderRadius: BorderRadius.circular(9),
+                  color: Colors.white.withValues(alpha: .7),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.warning_amber_rounded,
-                  color: AppSemanticColors.criticalFg,
-                  size: 18,
+                  color: PortalColors.alertFg,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 11),
@@ -952,7 +1005,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                     Text(
                       nombre,
                       style: const TextStyle(
-                        color: AppColors.textPrimary,
+                        color: PortalColors.ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
@@ -960,7 +1013,10 @@ List<Cita> get _citasDelDiaSeleccionado {
                     const SizedBox(height: 3),
                     Text(
                       horas <= 1 ? 'Hace menos de una hora' : 'Hace $horas horas',
-                      style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
+                      style: const TextStyle(
+                        color: PortalColors.inkSoft,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -968,13 +1024,13 @@ List<Cita> get _citasDelDiaSeleccionado {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppSemanticColors.criticalBg,
-                  borderRadius: BorderRadius.circular(999),
+                  color: PortalColors.alertFg,
+                  borderRadius: BorderRadius.circular(PortalShape.chip),
                 ),
                 child: Text(
                   alerta.severidad.etiqueta,
                   style: const TextStyle(
-                    color: AppSemanticColors.criticalFg,
+                    color: PortalColors.cream,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -986,8 +1042,12 @@ List<Cita> get _citasDelDiaSeleccionado {
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              alerta.motivo,
-              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
+              alerta.motivoClaro,
+              style: const TextStyle(
+                color: PortalColors.inkSoft,
+                fontSize: 13,
+                height: 1.45,
+              ),
             ),
           ),
           const SizedBox(height: 13),
@@ -1000,7 +1060,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                     final cita = _citaDePaciente(alerta.idPaciente);
                     if (cita == null) {
                       _showNotice(
-                        'No hay una cita de este paciente para abrir la ficha.',
+                        'Ese paciente no tiene citas en tu agenda, así que no hay ficha que abrir.',
                       );
                       return;
                     }
@@ -1009,21 +1069,28 @@ List<Cita> get _citasDelDiaSeleccionado {
                   icon: const Icon(Icons.description_outlined, size: 16),
                   label: const Text('Ver ficha'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.inkBlue,
+                    foregroundColor: PortalColors.forest,
+                    side: BorderSide(
+                      color: PortalColors.forest.withValues(alpha: .3),
+                    ),
                     minimumSize: const Size(0, 44),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
+                child: FilledButton.icon(
                   key: const Key('openAlertsDashboardButton'),
                   onPressed: _openAlerts,
                   icon: const Icon(Icons.analytics_outlined, size: 16),
                   label: const Text('Ver analisis de riesgo'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppSemanticColors.criticalFg,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PortalColors.alertFg,
                     minimumSize: const Size(0, 44),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -1034,6 +1101,7 @@ List<Cita> get _citasDelDiaSeleccionado {
     );
   }
 
+
   Widget _buildAvailabilityCard() {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1043,13 +1111,13 @@ List<Cita> get _citasDelDiaSeleccionado {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: AppSemanticColors.successBg,
-                border: Border.all(color: AppColors.border),
+                color: PortalColors.sage,
+                border: Border.all(color: PortalColors.line),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: const Icon(
                 Icons.edit_calendar_outlined,
-                color: AppColors.brand,
+                color: PortalColors.forest,
                 size: 20,
               ),
             ),
@@ -1066,7 +1134,7 @@ List<Cita> get _citasDelDiaSeleccionado {
                       Text(
                         'Gestión de Turnos',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: PortalColors.ink,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           fontFamily: 'serif',
@@ -1074,8 +1142,8 @@ List<Cita> get _citasDelDiaSeleccionado {
                       ),
                       SizedBox(height: 3),
                       Text(
-                        'Ajustar disponibilidad en tiempo real',
-                        style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
+                        'Cambia tus horarios de atención',
+                        style: TextStyle(color: PortalColors.inkSoft, fontSize: 12),
                       ),
                     ],
                   ),
@@ -1119,14 +1187,14 @@ class _AgendaEstado extends StatelessWidget {
         children: [
           Icon(
             esError ? Icons.cloud_off_outlined : Icons.event_available_outlined,
-            color: esError ? AppSemanticColors.criticalFg : AppColors.textSecondaryAlt2,
+            color: esError ? PortalColors.alertFg : PortalColors.inkSoft,
             size: 20,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               mensaje,
-              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.4),
+              style: const TextStyle(color: PortalColors.inkSoft, fontSize: 14, height: 1.4),
             ),
           ),
           if (onReintentar != null)
@@ -1154,14 +1222,15 @@ class _SurfaceCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: AppColors.border, width: 1.2),
-        borderRadius: BorderRadius.circular(5),
+        color: PortalColors.surface,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+        boxShadow: PortalShadows.card,
       ),
       child: child,
     );
   }
 }
+
 
 class _Avatar extends StatelessWidget {
   const _Avatar({
@@ -1169,6 +1238,7 @@ class _Avatar extends StatelessWidget {
     required this.background,
     this.size = 44,
     this.fotoUrl,
+    this.borderColor = PortalColors.line,
   });
 
   final String initials;
@@ -1177,6 +1247,7 @@ class _Avatar extends StatelessWidget {
 
   /// Foto de perfil. Si falta o no carga, se muestran las iniciales.
   final String? fotoUrl;
+  final Color borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1187,13 +1258,12 @@ class _Avatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: borderColor, width: 1.5),
+        shape: BoxShape.circle,
       ),
       child: url == null
           ? _iniciales()
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+          : ClipOval(
               child: Image.network(
                 url,
                 width: size,
@@ -1210,13 +1280,14 @@ class _Avatar extends StatelessWidget {
     return Text(
       initials,
       style: TextStyle(
-        color: AppColors.inkBlue,
+        color: PortalColors.forest,
         fontSize: size * .27,
         fontWeight: FontWeight.w700,
       ),
     );
   }
 }
+
 
 class _DateCard extends StatelessWidget {
   const _DateCard({
@@ -1234,22 +1305,23 @@ class _DateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = selected ? Colors.white : AppColors.textSecondaryAlt2;
+    final foreground =
+        selected ? PortalColors.cream.withValues(alpha: .8) : PortalColors.inkSoft;
     return Semantics(
       button: true,
       selected: selected,
       label: '$dayLabel ${date.day}',
       child: InkWell(
         key: Key('day-${date.day}'),
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           height: 72,
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
-            color: selected ? AppColors.inkBlue : Colors.white,
-            border: Border.all(color: selected ? AppColors.inkBlue : AppColors.border, width: 1.2),
-            borderRadius: BorderRadius.circular(5),
+            color: selected ? PortalColors.forest : PortalColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: selected ? PortalShadows.card : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1260,42 +1332,45 @@ class _DateCard extends StatelessWidget {
                   fontSize: 10,
                   height: 1,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: .6,
                   color: foreground,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 '${date.day}',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 19,
                   height: 1,
+                  fontFamily: 'serif',
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : AppColors.textPrimary,
+                  color: selected ? PortalColors.cream : PortalColors.ink,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               if (selected)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
+                    horizontal: 6,
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(3),
+                    color: PortalColors.cream.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(PortalShape.chip),
                   ),
                   child: const Text(
                     'HOY',
                     style: TextStyle(
-                      color: Colors.white,
-                        fontSize: 8,
-                        height: 1,
+                      color: PortalColors.cream,
+                      fontSize: 8,
+                      height: 1,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: .5,
                     ),
                   ),
                 )
               else
-                const Icon(Icons.circle, size: 5, color: AppColors.border),
+                const Icon(Icons.circle, size: 4, color: PortalColors.line),
             ],
           ),
         ),
@@ -1303,6 +1378,7 @@ class _DateCard extends StatelessWidget {
     );
   }
 }
+
 
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
@@ -1312,6 +1388,7 @@ class _SummaryCard extends StatelessWidget {
     required this.value,
     required this.subtitle,
     required this.color,
+    required this.background,
     this.onTap,
   });
 
@@ -1320,66 +1397,66 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final String subtitle;
   final Color color;
+  final Color background;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final contenido = Container(
-      constraints: const BoxConstraints(minHeight: 96),
-      padding: const EdgeInsets.fromLTRB(10, 10, 8, 9),
+      constraints: const BoxConstraints(minHeight: 112),
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: AppColors.border, width: 1.2),
-        borderRadius: BorderRadius.circular(8),
+        color: background,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: color, size: 16),
-              const SizedBox(width: 4),
+              Icon(icon, color: color, size: 15),
+              const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: color,
-                    fontSize: 11,
+                    fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: .4,
+                    letterSpacing: 1,
                   ),
                 ),
               ),
               if (onTap != null) ...[
                 const Spacer(),
                 Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 10,
-                  color: color.withValues(alpha: .6),
+                  Icons.north_east_rounded,
+                  size: 13,
+                  color: color.withValues(alpha: .55),
                 ),
               ],
             ],
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 8),
           Text(
             value,
             style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 22,
+              color: PortalColors.ink,
+              fontSize: 27,
+              height: 1,
               fontWeight: FontWeight.w700,
               fontFamily: 'serif',
             ),
           ),
+          const SizedBox(height: 5),
           Text(
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color == AppSemanticColors.criticalFg
-                  ? AppSemanticColors.criticalFg
-                  : AppColors.textSecondaryAlt2,
-              fontSize: 12,
+            style: const TextStyle(
+              color: PortalColors.inkSoft,
+              fontSize: 11.5,
             ),
           ),
         ],
@@ -1392,42 +1469,49 @@ class _SummaryCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
         child: contenido,
       ),
     );
   }
 }
 
+
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading({
     required this.title,
     this.trailing,
-    this.icon,
     this.serif = false,
   });
 
   final String title;
   final Widget? trailing;
-  final IconData? icon;
   final bool serif;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        if (icon != null) ...[
-          Icon(icon, size: 11, color: AppColors.inkBlue),
+        if (!serif) ...[
+          Container(
+            width: 16,
+            height: 3,
+            decoration: BoxDecoration(
+              color: PortalColors.clay,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           const SizedBox(width: 8),
         ],
         Expanded(
           child: Text(
             title,
             style: TextStyle(
-              color: serif ? AppColors.textPrimary : AppColors.inkBlue,
-              fontSize: serif ? 20 : 13,
+              color: serif ? PortalColors.ink : PortalColors.inkSoft,
+              fontSize: serif ? 20 : 12.5,
+              height: 1.2,
               fontWeight: FontWeight.w700,
-              letterSpacing: serif ? 0 : .45,
+              letterSpacing: serif ? 0 : .9,
               fontFamily: serif ? 'serif' : null,
             ),
           ),
@@ -1452,18 +1536,17 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: foreground.withValues(alpha: .2)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(PortalShape.chip),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: foreground,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -1475,9 +1558,10 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(Icons.circle, size: 6, color: AppColors.border);
+    return const Icon(Icons.circle, size: 4, color: PortalColors.inkSoft);
   }
 }
+
 
 class _AgendaTile extends StatelessWidget {
   const _AgendaTile({
@@ -1546,7 +1630,7 @@ class _AgendaTile extends StatelessWidget {
                       child: Text(
                         time,
                         style: const TextStyle(
-                          color: AppColors.inkBlue,
+                          color: PortalColors.forest,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1555,8 +1639,8 @@ class _AgendaTile extends StatelessWidget {
                     _Avatar(
                       initials: initials,
                       background: highlighted
-                          ? AppColors.backgroundSoft2
-                          : AppColors.backgroundSoft,
+                          ? PortalColors.sage
+                          : PortalColors.sageSoft,
                       size: 38,
                     ),
                     const SizedBox(width: 10),
@@ -1578,7 +1662,7 @@ class _AgendaTile extends StatelessWidget {
                   child: Text(
                     time,
                     style: const TextStyle(
-                      color: AppColors.inkBlue,
+                      color: PortalColors.forest,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1587,8 +1671,8 @@ class _AgendaTile extends StatelessWidget {
                 _Avatar(
                   initials: initials,
                   background: highlighted
-                      ? AppColors.backgroundSoft2
-                      : AppColors.backgroundSoft,
+                      ? PortalColors.sage
+                      : PortalColors.sageSoft,
                   size: 38,
                 ),
                 const SizedBox(width: 12),
@@ -1598,7 +1682,7 @@ class _AgendaTile extends StatelessWidget {
               ],
             ),
           if (statusText case final statusText?) ...[
-            const Divider(height: 18, color: AppColors.border),
+            const Divider(height: 18, color: PortalColors.line),
             Row(
               children: [
                 Icon(
@@ -1606,7 +1690,7 @@ class _AgendaTile extends StatelessWidget {
                       (completed
                           ? Icons.check_rounded
                           : Icons.hourglass_bottom_rounded),
-                  color: statusColor ?? AppColors.brand,
+                  color: statusColor ?? PortalColors.forest,
                   size: 17,
                 ),
                 const SizedBox(width: 7),
@@ -1614,7 +1698,7 @@ class _AgendaTile extends StatelessWidget {
                   child: Text(
                     statusText,
                     style: TextStyle(
-                      color: statusColor ?? AppColors.brand,
+                      color: statusColor ?? PortalColors.forest,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1624,7 +1708,7 @@ class _AgendaTile extends StatelessWidget {
             ),
           ],
           if (_tieneAcciones) ...[
-            const Divider(height: 18, color: AppColors.border),
+            const Divider(height: 18, color: PortalColors.line),
             _acciones(),
           ],
         ],
@@ -1639,14 +1723,14 @@ class _AgendaTile extends StatelessWidget {
         Text(
           patient,
           style: const TextStyle(
-            color: AppColors.textPrimary,
+            color: PortalColors.ink,
             fontSize: 16,
             fontWeight: FontWeight.w700,
             fontFamily: 'serif',
           ),
         ),
         const SizedBox(height: 3),
-        Text(description, style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12)),
+        Text(description, style: const TextStyle(color: PortalColors.inkSoft, fontSize: 12)),
       ],
     );
   }
@@ -1655,15 +1739,15 @@ class _AgendaTile extends StatelessWidget {
     return _Tag(
       label: tag,
       foreground: tagColor,
-      background: tagColor == AppColors.brand ? AppSemanticColors.successBg : AppColors.background,
+      background: tagColor == PortalColors.forest ? PortalColors.sage : PortalColors.sand,
     );
   }
 
   /// Accion principal segun el estado, mas cancelar en el menu de desborde.
   Widget _acciones() {
     final estilo = OutlinedButton.styleFrom(
-      foregroundColor: AppColors.brand,
-      side: BorderSide(color: AppColors.brand.withValues(alpha: .5)),
+      foregroundColor: PortalColors.forest,
+      side: BorderSide(color: PortalColors.forest.withValues(alpha: .5)),
       visualDensity: VisualDensity.compact,
     );
 
@@ -1687,8 +1771,8 @@ class _AgendaTile extends StatelessWidget {
                     icon: const Icon(Icons.description_outlined, size: 15),
                     label: const Text('Ver ficha'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.inkBlue,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: PortalColors.forest,
+                      side: const BorderSide(color: PortalColors.line),
                       visualDensity: VisualDensity.compact,
                     ),
                   )
@@ -1728,7 +1812,7 @@ class _AgendaTile extends StatelessWidget {
                 child: Text('Cancelar cita'),
               ),
             ],
-            icon: const Icon(Icons.more_horiz_rounded, color: AppColors.inkBlue, size: 20),
+            icon: const Icon(Icons.more_horiz_rounded, color: PortalColors.forest, size: 20),
           ),
       ],
     );
@@ -1742,24 +1826,27 @@ class _ConfidentialityNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: const Key('confidentialityNotice'),
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.backgroundSoft,
-        border: Border.all(color: AppColors.border, style: BorderStyle.solid),
-        borderRadius: BorderRadius.circular(5),
+        color: PortalColors.sand,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.verified_user_outlined, size: 16, color: AppColors.brand),
+              Icon(
+                Icons.verified_user_outlined,
+                size: 16,
+                color: PortalColors.forest,
+              ),
               SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Aviso de Confidencialidad Sanitaria',
                   style: TextStyle(
-                    color: AppColors.brand,
+                    color: PortalColors.forest,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -1767,16 +1854,243 @@ class _ConfidentialityNotice extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: 5),
+          SizedBox(height: 6),
           Text(
-            'Los datos clínicos desplegados están sujetos al secreto profesional y normativa de protección de datos en salud. Cada acceso queda registrado con fines de trazabilidad pericial y deontológica.',
+            'Los datos clínicos de tus pacientes son privados. Solo tú puedes verlos y cada vez que abres una ficha queda registrado, como exige la ley de protección de datos en salud.',
             style: TextStyle(
-              color: AppColors.textSecondaryAlt,
+              color: PortalColors.inkSoft,
               fontSize: 12,
-              height: 1.5,
+              height: 1.55,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+
+/// Barra inferior del portal: flota sobre el fondo calido y marca el destino
+/// activo con una pastilla verde. Se queda dentro de esta pantalla porque el
+/// resto de la app conserva la barra del contrato.
+class _PortalNav extends StatelessWidget {
+  const _PortalNav({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  static const List<
+      ({Key key, IconData icon, IconData activeIcon, String label})> _destinos = [
+    (
+      key: Key('navInicio'),
+      icon: Icons.dashboard_outlined,
+      activeIcon: Icons.dashboard_rounded,
+      label: 'Inicio',
+    ),
+    (
+      key: Key('navAgenda'),
+      icon: Icons.calendar_month_outlined,
+      activeIcon: Icons.calendar_month_rounded,
+      label: 'Agenda',
+    ),
+    (
+      key: Key('navAlertas'),
+      icon: Icons.warning_amber_outlined,
+      activeIcon: Icons.warning_amber_rounded,
+      label: 'Alertas',
+    ),
+    (
+      key: Key('navPerfil'),
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Perfil',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: PortalColors.surface,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: PortalShadows.nav,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < _destinos.length; i++)
+              Expanded(child: _destino(i, _destinos[i])),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _destino(
+    int indice,
+    ({Key key, IconData icon, IconData activeIcon, String label}) item,
+  ) {
+    final activo = indice == selectedIndex;
+    final color = activo ? PortalColors.forest : PortalColors.inkSoft;
+    return Semantics(
+      button: true,
+      selected: activo,
+      label: item.label,
+      child: Material(
+        color: activo ? PortalColors.sage : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          key: item.key,
+          onTap: () => onDestinationSelected(indice),
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(activo ? item.activeIcon : item.icon, size: 21, color: color),
+                const SizedBox(height: 3),
+                Text(
+                  item.label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10.5,
+                    height: 1,
+                    fontWeight: activo ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Boton translucido sobre el encabezado verde.
+class _HeroAction extends StatelessWidget {
+  const _HeroAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final alertas = badge ?? 0;
+    return Material(
+      color: Colors.white.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: PortalColors.cream),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: PortalColors.cream,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (alertas > 0)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: PortalColors.cream,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$alertas',
+                    style: const TextStyle(
+                      color: PortalColors.forest,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Anillo decorativo del encabezado. No recibe toques.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.size, required this.opacity});
+
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: opacity),
+            width: 1.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Marca sin nombre, para el encabezado en pantallas anchas.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: PortalColors.cream.withValues(alpha: .55),
+          width: 1.5,
+        ),
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/images/logo_mindjora_marca.jpg',
+          width: 35,
+          height: 35,
+          fit: BoxFit.cover,
+          semanticLabel: 'Mindjora',
+        ),
       ),
     );
   }

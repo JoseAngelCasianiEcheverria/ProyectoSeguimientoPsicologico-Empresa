@@ -42,6 +42,39 @@ class Alerta {
 
   bool get abierta => estado == EstadoAlerta.abierta;
 
+  /// El motivo que escribe el trigger, explicado sin formula.
+  ///
+  /// La base guarda textos como "Caida del 48% frente a la media de 7 dias
+  /// (68 -> 35)." o "Animo bajo en 3 dias consecutivos (ultimo registro: 18
+  /// de 100).". Aqui se traducen a una frase que se entiende sin conocer la
+  /// regla. Si el texto no es de esos dos formatos, se muestra tal cual.
+  String get motivoClaro {
+    final caida = RegExp(
+      r'Caida del (\d+)% frente a la media de (\d+) dias \((\d+) -> (\d+)\)',
+    ).firstMatch(motivo);
+    if (caida != null) {
+      final porcentaje = caida.group(1);
+      final dias = caida.group(2);
+      final antes = caida.group(3);
+      final ahora = caida.group(4);
+      return 'Su ánimo bajó $porcentaje % respecto a su promedio de los '
+          'últimos $dias días: pasó de $antes a $ahora puntos sobre 100.';
+    }
+
+    final bajo = RegExp(
+      r'Animo bajo en (\d+) dias consecutivos '
+      r'\(ultimo registro: (\d+) de 100\)',
+    ).firstMatch(motivo);
+    if (bajo != null) {
+      final dias = bajo.group(1);
+      final nivel = bajo.group(2);
+      return 'Tuvo $dias días seguidos con ánimo bajo. El último registro '
+          'fue de $nivel puntos sobre 100.';
+    }
+
+    return motivo;
+  }
+
   factory Alerta.desdeFila(Map<String, dynamic> fila) {
     final fechaCruda = fila['fecha_alerta'] as String?;
     if (fechaCruda == null) {

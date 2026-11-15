@@ -390,7 +390,7 @@ class _PsychologistPracticeSettingsScreenState
           ),
           const SizedBox(height: 5),
           const Text(
-            'Configura tus bloques atómicos de atención y esquema de honorarios clínicos.',
+            'Aquí defines cuándo atiendes y cuánto cobras por sesión.',
             style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.4),
           ),
         ],
@@ -408,7 +408,7 @@ class _PsychologistPracticeSettingsScreenState
           _modalityRow(
             icon: Icons.videocam_outlined,
             title: 'Teleconsulta Mindjora',
-            subtitle: 'Video WebRTC cifrado end-to-end',
+            subtitle: 'Videollamada cifrada de punta a punta',
             value: _teleconsultation,
             onChanged: (value) => setState(() => _teleconsultation = value),
           ),
@@ -473,7 +473,7 @@ class _PsychologistPracticeSettingsScreenState
   Widget _buildTariffs() {
     return _SettingsSection(
       icon: Icons.credit_card_outlined,
-      title: 'Esquema de Tarifas y Convenios',
+      title: 'Tarifas y convenios',
       trailing: const _SettingsBadge(
         label: 'B2B Activo',
         icon: Icons.check_rounded,
@@ -607,7 +607,7 @@ class _PsychologistPracticeSettingsScreenState
                 ),
                 SizedBox(height: 3),
                 Text(
-                  'Tarifa institucional acordada:\n\$35 USD garantizada con copago 100% cubierto por la empresa empleadora.',
+                  'Tarifa institucional: \$35 USD por sesión. El copago lo cubre al 100% la empresa donde trabaja el paciente.',
                   style: TextStyle(
                     color: AppColors.textSecondaryAlt2,
                     fontSize: 10,
@@ -644,7 +644,7 @@ class _PsychologistPracticeSettingsScreenState
   Widget _buildReservationRules() {
     return _SettingsSection(
       icon: Icons.tune_rounded,
-      title: 'Parámetros de Reserva y Reglas',
+      title: 'Reglas para reservar',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -683,7 +683,7 @@ class _PsychologistPracticeSettingsScreenState
           ),
           const SizedBox(height: 5),
           const Text(
-            'Espacio de enfriamiento cognitivo y transcripción SOAP.',
+            'Tiempo de pausa antes de la sesión y notas clínicas.',
             style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 10),
           ),
           const SizedBox(height: 12),
@@ -706,7 +706,7 @@ class _PsychologistPracticeSettingsScreenState
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'Obligatorio 2 horas antes de la sesión para desbloquear sala clínica.',
+                        'Debes hacerlo al menos 2 horas antes de la cita para habilitar la sala.',
                         style: TextStyle(
                           color: AppColors.textSecondaryAlt2,
                           fontSize: 10,
@@ -768,8 +768,7 @@ class _PsychologistPracticeSettingsScreenState
           ),
           const SizedBox(height: 5),
           Text(
-            'Mínimo $_cancellationNotice antes sin penalidad. '
-            'Cancelaciones posteriores retendrán el 50% de la tarifa pactada.',
+            'Cancelar con $_cancellationNotice de anticipación no tiene costo. Después de ese plazo se cobra el 50% de la sesión.',
             style: const TextStyle(
               color: AppColors.textSecondaryAlt2,
               fontSize: 10,
@@ -785,13 +784,13 @@ class _PsychologistPracticeSettingsScreenState
     final activeCount = _activeDays.values.where((active) => active).length;
     return _SettingsSection(
       icon: Icons.schedule_rounded,
-      title: 'Horarios Semanales Atómicos',
-      trailing: _SettingsBadge(label: '$activeCount días on'),
+      title: 'Horarios semanales',
+      trailing: _SettingsBadge(label: '$activeCount días activos'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Franjas sincronizadas directamente con Google Calendar y Serena Meet.',
+            'Estos horarios se copian a tu calendario y a la sala de videollamada.',
             style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11, height: 1.4),
           ),
           const SizedBox(height: 9),
@@ -905,7 +904,7 @@ class _PsychologistPracticeSettingsScreenState
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Las modificaciones de disponibilidad impactarán en tiempo real la agenda compartida de Mindjora y las reservas de aseguradoras autorizadas.',
+              'Si cambias tus horarios, tu agenda y las reservas de tu perfil se actualizan de inmediato.',
               style: TextStyle(
                 color: AppColors.textSecondaryAlt2,
                 fontSize: 10,

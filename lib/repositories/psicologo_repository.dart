@@ -7,6 +7,7 @@ import '../core/supabase_client.dart';
 import '../models/alerta.dart';
 import '../models/cita.dart';
 import '../models/ficha_clinica.dart';
+import '../models/mensaje_chat.dart';
 import '../models/perfil_psicologo.dart';
 import '../models/tarea.dart';
 import 'psicologo_data_source.dart';
@@ -371,8 +372,8 @@ class PsicologoRepository implements PsicologoDataSource {
       fila = await cliente
           .from('nota_clinica')
           .select(
-            'id_cita, notas, diagnostico_definitivo, plan_terapeutico, '
-            'actualizado_en',
+            'id_cita, formato, secciones, notas, diagnostico_definitivo, '
+            'plan_terapeutico, actualizado_en',
           )
           .eq('id_cita', idCita)
           .maybeSingle();
@@ -380,9 +381,11 @@ class PsicologoRepository implements PsicologoDataSource {
       throw RepositoryException(e.message, esRed: true);
     } on PostgrestException catch (e) {
       throw RepositoryException(
-        e.code == '42P01' || e.code == '42703'
+        e.code == '42P01'
             ? 'Falta la tabla de la ficha clinica (migracion 18).'
-            : 'No se pudo leer la ficha clinica (${e.code ?? 'sin codigo'}).',
+            : e.code == '42703'
+                ? 'Falta la migracion 20 de la ficha (formato y secciones).'
+                : 'No se pudo leer la ficha clinica (${e.code ?? 'sin codigo'}).',
         esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
       );
     }
@@ -403,9 +406,8 @@ class PsicologoRepository implements PsicologoDataSource {
           .upsert(
             {
               'id_cita': ficha.idCita,
-              'notas': ficha.notas,
-              'diagnostico_definitivo': ficha.diagnosticoDefinitivo,
-              'plan_terapeutico': ficha.planTerapeutico,
+              'formato': ficha.formato.codigo,
+              'secciones': ficha.secciones,
               'actualizado_en': DateTime.now().toUtc().toIso8601String(),
             },
             onConflict: 'id_cita',
@@ -421,9 +423,11 @@ class PsicologoRepository implements PsicologoDataSource {
       throw RepositoryException(e.message, esRed: true);
     } on PostgrestException catch (e) {
       throw RepositoryException(
-        e.code == '42P01' || e.code == '42703'
+        e.code == '42P01'
             ? 'Falta la tabla de la ficha clinica (migracion 18).'
-            : 'No se pudo guardar la ficha (${e.code ?? 'sin codigo'}).',
+            : e.code == '42703'
+                ? 'Falta la migracion 20 de la ficha (formato y secciones).'
+                : 'No se pudo guardar la ficha (${e.code ?? 'sin codigo'}).',
         esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
       );
     }
@@ -489,6 +493,83 @@ class PsicologoRepository implements PsicologoDataSource {
         esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
       );
     }
+  }
+
+  @override
+  Future<List<MensajeChat>> mensajesChat(int idPsicologo, int idPaciente) async {
+    final cliente = await _cliente;
+    // Se piden los 200 mas recientes y se invierten: ordenar ascendente con
+    // `limit` traia los 200 mas antiguos, y en un hilo largo el mensaje nuevo
+    // no aparecia.
+    final datos = await _enviar(() => cliente
+        .from('mensaje_chat')
+        .select('id_mensaje, autor_id, texto, fecha_envio')
+        .eq('id_psicologo', idPsicologo)
+        .eq('id_paciente', idPaciente)
+        .order('fecha_envio', ascending: false)
+        .limit(200));
+
+    return datos.reversed.map(MensajeChat.desdeFila).toList(growable: false);
+  }
+
+  @override
+  Future<void> enviarMensajeChat({
+    required int idPsicologo,
+    required int idPaciente,
+    required String texto,
+  }) async {
+    final cliente = await _cliente;
+    try {
+      // `select` despues del insert: la RLS puede aceptar la peticion y no
+      // insertar nada si el par no le pertenece a la cuenta.
+      final filas = await cliente
+          .from('mensaje_chat')
+          .insert({
+            'id_psicologo': idPsicologo,
+            'id_paciente': idPaciente,
+            'autor_id': idPsicologo,
+            'texto': texto,
+          })
+          .select('id_mensaje');
+      if (filas.isEmpty) {
+        throw const RepositoryException(
+          'No se pudo enviar el mensaje.',
+        );
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        'No se pudo enviar el mensaje (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
+  @override
+  Future<void Function()> escucharChat(
+    int idPsicologo,
+    int idPaciente,
+    void Function() alCambiar,
+  ) async {
+    final cliente = await _cliente;
+    final canal = cliente.channel('chat-$idPsicologo-$idPaciente');
+
+    canal
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'mensaje_chat',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id_paciente',
+            value: idPaciente,
+          ),
+          callback: (_) => alCambiar(),
+        )
+        .subscribe();
+
+    return canal.unsubscribe;
   }
 
   /// Registros de animo de los pacientes del psicologo, de los ultimos

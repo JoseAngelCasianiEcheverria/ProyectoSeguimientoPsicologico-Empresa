@@ -197,6 +197,17 @@ class AuthService {
     }
   }
 
+  /// `true` si hay una sesion guardada y la cuenta sigue siendo psicologo.
+  ///
+  /// Se usa al arrancar para no pedir credenciales otra vez. No cierra sesion
+  /// cuando la comprobacion falla por red: quitarla obligaria a un login que
+  /// tampoco puede completarse sin conexion.
+  Future<bool> haySesionDePsicologo() async {
+    final cliente = await _cliente;
+    if (cliente.auth.currentSession == null) return false;
+    return await rolActual() == 'PSICOLOGO';
+  }
+
   /// Rol del usuario con sesion abierta, o `null` si no hay perfil.
   ///
   /// `mi_rol()` es `SECURITY DEFINER` y solo devuelve la fila propia, asi que

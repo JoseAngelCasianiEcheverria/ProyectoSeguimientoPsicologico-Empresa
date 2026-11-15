@@ -114,7 +114,7 @@ void main() {
 
     expect(find.text('No tienes consultas pendientes.'), findsOneWidget);
     await irAAgenda(tester);
-    expect(find.text('No hay citas para este dia.'), findsOneWidget);
+    expect(find.text('No tienes citas este día.'), findsOneWidget);
     expect(find.textContaining('Cargando'), findsNothing);
   });
 
@@ -139,7 +139,7 @@ void main() {
 
     // El segundo intento ya funciona y la agenda aparece.
     expect(intermitente.intentos, 2);
-    expect(find.text('No hay citas para este dia.'), findsOneWidget);
+    expect(find.text('No tienes citas este día.'), findsOneWidget);
   });
 
   testWidgets('sin alertas abiertas lo dice claramente', (tester) async {
@@ -154,8 +154,8 @@ void main() {
     // Jaider es mas reciente. El tablero debe mostrar la ALTA.
     await abrir(tester, fake);
 
-    expect(find.textContaining('Animo bajo en 3 dias'), findsOneWidget);
-    expect(find.textContaining('Caida del 48%'), findsNothing);
+    expect(find.textContaining('días seguidos con ánimo bajo'), findsOneWidget);
+    expect(find.textContaining('bajó 48 %'), findsNothing);
   });
 
   testWidgets('los contadores vienen de los datos', (tester) async {

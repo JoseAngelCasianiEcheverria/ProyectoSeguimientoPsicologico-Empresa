@@ -7,15 +7,33 @@ import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
 import 'package:mindjora_clinica/theme/app_theme.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
-void main() {
-  runApp(const MindjoraApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(MindjoraApp(sesionActiva: await _haySesionDePsicologo()));
+}
+
+/// Restaura la sesion guardada, si sigue siendo de un psicologo.
+///
+/// El limite de tiempo evita que un arranque sin red se quede en el splash
+/// nativo: a los 8 segundos se muestra el login.
+Future<bool> _haySesionDePsicologo() async {
+  try {
+    return await AuthService()
+        .haySesionDePsicologo()
+        .timeout(const Duration(seconds: 8), onTimeout: () => false);
+  } catch (_) {
+    return false;
+  }
 }
 
 class MindjoraApp extends StatelessWidget {
-  const MindjoraApp({super.key, this.auth});
+  const MindjoraApp({super.key, this.auth, this.sesionActiva = false});
 
-  /// Se inyecta en los tests para que el flujo de login no dependa de la red.
+  // Se inyecta en los tests para que el flujo de login no dependa de la red.
   final AuthService? auth;
+
+  /// `true` cuando habia una sesion guardada al abrir la app.
+  final bool sesionActiva;
 
   @override
   Widget build(BuildContext context) {
@@ -23,17 +41,46 @@ class MindjoraApp extends StatelessWidget {
       title: 'Mindjora | Portal clínico',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: LoginScreen(auth: auth),
+      home: sesionActiva
+          ? Builder(
+              builder: (contexto) => PsychologistHomeScreen(
+                onLogout: _cerrarSesion(
+                  Navigator.of(contexto),
+                  auth ?? AuthService(),
+                  auth,
+                ),
+              ),
+            )
+          : LoginScreen(auth: auth),
     );
   }
+}
+
+/// Cierre de sesion desde el panel: vuelve al login.
+///
+/// Recibe el [NavigatorState] en vez de usar el `context` del widget porque
+/// al cerrar sesion el panel se desmonta y su `context` deja de ser valido.
+VoidCallback _cerrarSesion(
+  NavigatorState navigator,
+  AuthService auth,
+  AuthService? authParaLogin,
+) {
+  return () async {
+    await auth.cerrarSesion();
+    if (!navigator.mounted) return;
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginScreen(auth: authParaLogin),
+      ),
+    );
+  };
 }
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.auth});
 
-  /// Se inyecta en los tests para probar el login sin pegarle a la red.
-  ///
-  /// Si es `null` se usa el servicio real contra Supabase.
+  // Se inyecta en los tests para probar el login sin pegarle a la red.
+  // Si es `null` se usa el servicio real contra Supabase.
   final AuthService? auth;
 
   @override
@@ -85,20 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
     navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => PsychologistHomeScreen(
-          onLogout: () async {
-            await _auth.cerrarSesion();
-            // Ojo: aqui NO se puede usar `mounted` de este State. El login ya
-            // fue reemplazado por el home, asi que este State esta desmontado
-            // y `mounted` siempre seria false: la condicion cortaria el
-            // logout y dejaria al usuario atrapado en el panel.
-            // El navigator sigue vivo porque el home esta montado sobre el.
-            if (!navigator.mounted) return;
-            navigator.pushReplacement(
-              MaterialPageRoute<void>(
-                builder: (_) => LoginScreen(auth: widget.auth),
-              ),
-            );
-          },
+          onLogout: _cerrarSesion(navigator, _auth, widget.auth),
         ),
       ),
     );
@@ -390,7 +424,15 @@ class _LoginPageHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.square_rounded, color: AppColors.inkBlue, size: 17),
+          ClipOval(
+            child: Image.asset(
+              'assets/images/logo_mindjora_marca.jpg',
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+              semanticLabel: 'Mindjora',
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -426,18 +468,13 @@ class _LoginHero extends StatelessWidget {
     final iconSize = isNarrow ? 74.0 : 94.0;
     return Column(
       children: [
-        Container(
-          width: iconSize,
-          height: iconSize,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppColors.border, width: 1.5),
-          ),
-          child: Icon(
-            Icons.brush_outlined,
-            color: AppColors.brand,
-            size: isNarrow ? 38 : 48,
+        ClipOval(
+          child: Image.asset(
+            'assets/images/logo_mindjora_marca.jpg',
+            width: iconSize,
+            height: iconSize,
+            fit: BoxFit.cover,
+            semanticLabel: 'Mindjora',
           ),
         ),
         SizedBox(height: isNarrow ? 16 : 24),

@@ -154,4 +154,32 @@ void main() {
     );
     expect(boton.onPressed, isNotNull);
   });
+
+  testWidgets('el ojito muestra y oculta cada contraseña', (tester) async {
+    await abrir(
+      tester,
+      _AuthFalsa(const ResultadoRegistro.exito(requiereConfirmacion: false)),
+    );
+
+    EditableText campo(String clave) => tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(Key(clave)),
+            matching: find.byType(EditableText),
+          ),
+        );
+
+    expect(campo('registerPasswordField').obscureText, isTrue);
+    expect(campo('registerConfirmField').obscureText, isTrue);
+
+    await tester.tap(find.byKey(const Key('registerPasswordToggle')));
+    await tester.pump();
+
+    expect(campo('registerPasswordField').obscureText, isFalse);
+    expect(campo('registerConfirmField').obscureText, isTrue);
+
+    await tester.tap(find.byKey(const Key('registerConfirmToggle')));
+    await tester.pump();
+
+    expect(campo('registerConfirmField').obscureText, isFalse);
+  });
 }

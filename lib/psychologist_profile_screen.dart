@@ -486,7 +486,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
         const Text('Mi perfil', style: AppTypography.h1),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Tus datos de cuenta, tu ficha profesional y el acceso.',
+          'Aquí están tus datos de cuenta, tu perfil profesional y el acceso a la app.',
           style: AppTypography.body.copyWith(color: AppColors.textSecondaryAlt),
         ),
       ],
@@ -582,8 +582,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
           const SizedBox(height: AppSpacing.md),
           if (sinFicha)
             Text(
-              'Sin ficha profesional registrada. Las credenciales se declaran '
-              'en el alta y las valida administración.',
+              'Todavía no tienes ficha profesional. Los datos se registran al crear la cuenta y los revisa el equipo de administración.',
               style: AppTypography.body.copyWith(
                 color: AppColors.textSecondaryAlt,
               ),
@@ -632,8 +631,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
                   SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Los datos profesionales los validó administración. Si '
-                      'necesitas corregirlos, escríbenos.',
+                      'El equipo de administración revisa y valida tus datos profesionales. Si algo está mal, escríbenos.',
                       style: AppTypography.caption,
                     ),
                   ),

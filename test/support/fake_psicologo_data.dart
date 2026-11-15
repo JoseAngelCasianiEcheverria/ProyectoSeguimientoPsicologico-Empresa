@@ -1,6 +1,7 @@
 import 'package:mindjora_clinica/models/alerta.dart';
 import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/ficha_clinica.dart';
+import 'package:mindjora_clinica/models/mensaje_chat.dart';
 import 'package:mindjora_clinica/models/perfil_psicologo.dart';
 import 'package:mindjora_clinica/models/tarea.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
@@ -147,6 +148,46 @@ class FakePsicologoData implements PsicologoDataSource {
 
   /// Ficha por cita. Vacia si la cita no tiene nota todavia.
   final Map<int, FichaClinica> fichas = <int, FichaClinica>{};
+
+  /// Mensajes del chat por paciente. La clave es `id_paciente`.
+  final Map<int, List<MensajeChat>> mensajesChatDe = <int, List<MensajeChat>>{};
+
+  @override
+  Future<List<MensajeChat>> mensajesChat(int idPsicologo, int idPaciente) async {
+    llamadas.add('mensajesChat($idPsicologo, $idPaciente)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    if (fallaAlCargar) throw Exception('sin red');
+    return List<MensajeChat>.of(mensajesChatDe[idPaciente] ?? const []);
+  }
+
+  @override
+  Future<void> enviarMensajeChat({
+    required int idPsicologo,
+    required int idPaciente,
+    required String texto,
+  }) async {
+    llamadas.add('enviarMensajeChat($idPsicologo, $idPaciente)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    final lista = mensajesChatDe.putIfAbsent(idPaciente, () => <MensajeChat>[]);
+    lista.add(MensajeChat(
+      id: lista.length + 1,
+      autorId: idPsicologo,
+      texto: texto,
+      fecha: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<void Function()> escucharChat(
+    int idPsicologo,
+    int idPaciente,
+    void Function() alCambiar,
+  ) async {
+    llamadas.add('escucharChat($idPsicologo, $idPaciente)');
+    return () {};
+  }
 
   @override
   Future<FichaClinica?> fichaDeCita(int idCita) async {

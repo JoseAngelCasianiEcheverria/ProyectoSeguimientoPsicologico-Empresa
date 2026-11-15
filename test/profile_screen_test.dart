@@ -197,7 +197,7 @@ void main() {
     );
 
     expect(
-      find.textContaining('Sin ficha profesional registrada'),
+      find.textContaining('Todavía no tienes ficha profesional'),
       findsOneWidget,
     );
     expect(find.text('Alta validada'), findsNothing);

@@ -62,8 +62,11 @@ flutter:
   uses-material-design: true
 
   # Logo usado por las pantallas del portal del paciente.
+  # Los dos del portal del psicologo: con nombre (portada movil) y solo marca.
   assets:
     - assets/images/logo.jpg
+    - assets/images/logo_mindjora_nombre.jpg
+    - assets/images/logo_mindjora_marca.jpg
 
   # Fuentes del contrato de diseno: design/design_tokens.json
   # Solo dos familias. Literata para titulos, Inter para interfaz.

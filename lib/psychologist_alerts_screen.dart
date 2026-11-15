@@ -6,6 +6,7 @@ import 'core/panel_alertas.dart';
 import 'models/alerta.dart';
 import 'models/cita.dart';
 import 'models/tarea.dart';
+import 'psychologist_chat_screen.dart';
 import 'repositories/psicologo_data_source.dart';
 import 'shared/avisos.dart';
 import 'theme/tokens.dart';
@@ -121,6 +122,44 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
   void _mostrarAviso(String mensaje) {
     if (!mounted) return;
     mostrarAviso(context, mensaje, color: AppColors.textPrimary);
+  }
+
+  /// Abre el chat con el paciente y deja la alerta como atendida.
+  ///
+  /// La alerta se cierra primero: si la base falla no se abre una conversacion
+  /// que el psicologo creeria haber atendido.
+  Future<void> _atenderAlerta(Alerta alerta) async {
+    final fuente = PsicologoData.resolver();
+    setState(() => _alertaEnProceso = alerta.id);
+    try {
+      // El id se pide en paralelo con el cambio de estado: son dos viajes a
+      // la base y el chat debe abrir cuanto antes.
+      final idFuture = fuente.idPsicologo();
+      await fuente.cambiarEstadoAlerta(alerta.id, EstadoAlerta.atendida);
+      final idPsicologo = await idFuture;
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PsychologistChatScreen(
+            idPsicologo: idPsicologo,
+            idPaciente: alerta.idPaciente,
+            nombrePaciente: alerta.nombrePaciente ?? 'Paciente',
+          ),
+        ),
+      );
+      // Al volver se recarga el panel. Antes se recargaba antes de abrir el
+      // chat y eso retrasaba la conversacion con cuatro consultas.
+      if (!mounted) return;
+      await _cargar(mostrarCarga: false);
+    } catch (e) {
+      _mostrarAviso(
+        e is RepositoryException
+            ? e.message
+            : 'No se pudo abrir la conversación.',
+      );
+    } finally {
+      if (mounted) setState(() => _alertaEnProceso = null);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -333,7 +372,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
               ),
               SizedBox(height: 4),
               Text(
-                'Monitoreo continuo de fluctuaciones anímicas y adherencia terapéutica en tiempo real.',
+                'Aquí ves a los pacientes que necesitan tu atención, según cómo han registrado su ánimo.',
                 style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
               ),
             ],
@@ -450,7 +489,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Sin alertas abiertas. Cuando el paciente registre un ánimo bajo tres días seguidos, o una caída del 40% frente a la media de la semana, la alerta aparece aquí.',
+                'No hay alertas por ahora. Aparecerá una si un paciente lleva tres días seguidos con ánimo bajo o si su ánimo cae mucho respecto a su semana.',
                 style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13, height: 1.45),
               ),
             ),
@@ -484,7 +523,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       status: _etiquetaSeveridad(alerta.severidad),
       statusColor: urgente ? AppSemanticColors.criticalFg : AppSemanticColors.warningFg,
       severity: urgente ? _AlertSeverity.red : _AlertSeverity.amber,
-      description: alerta.motivo,
+        description: alerta.motivoClaro,
       footer: _pieDeAlerta(alerta),
       primaryAction: 'Marcar atendida',
       primaryIcon: Icons.check_rounded,
@@ -493,10 +532,13 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
       secondaryAction: 'Descartar',
       secondaryIcon: Icons.close_rounded,
       secondaryColor: AppColors.textSecondaryAlt2,
+      tertiaryAction: 'Atender alerta',
+      tertiaryIcon: Icons.forum_outlined,
       onPrimaryAction:
           procesando ? null : () => _cambiarEstado(alerta, EstadoAlerta.atendida),
       onSecondaryAction:
           procesando ? null : () => _cambiarEstado(alerta, EstadoAlerta.descartada),
+      onTertiaryAction: procesando ? null : () => _atenderAlerta(alerta),
     );
   }
 
@@ -584,7 +626,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
           ),
           SizedBox(height: 8),
           Text(
-            'El motor de la base revisa el registro de ánimo del paciente cada noche. Abre una alerta cuando hay tres días seguidos por debajo de 20, o cuando el ánimo cae un 40% frente a la media de los siete días anteriores. Cada alerta queda asignada al profesional con la cita más reciente de ese paciente.',
+            'Revisamos el ánimo que registran tus pacientes. Si alguien lleva tres días seguidos por debajo de 20 puntos, o su ánimo cae un 40 % respecto a su promedio de la última semana, aparece una alerta asignada a ti.',
             style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.55),
           ),
         ],
@@ -753,7 +795,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   Expanded(
                     child: _LargeMetric(
                       value: '$adherencia%',
-                      label: 'Adherencia promedio',
+                      label: 'Registro diario',
                     ),
                   ),
                   Expanded(
@@ -887,7 +929,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   ),
                   SizedBox(height: 3),
                   Text(
-                    'Porcentaje de pacientes que registró cada día',
+                    'Cuántos pacientes registraron su ánimo cada día',
                     style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 11),
                   ),
                 ],
@@ -943,7 +985,7 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
                   ),
                   Expanded(
                     child: Text(
-                      '$sobreMeta de ${valores.length} días sobre objetivo',
+                      '$sobreMeta de ${valores.length} días con ánimo de 70 o más',
                       textAlign: TextAlign.right,
                       style: const TextStyle(
                         color: AppColors.brand,
@@ -1036,6 +1078,9 @@ class _AlertCard extends StatelessWidget {
     required this.secondaryIcon,
     required this.onPrimaryAction,
     required this.onSecondaryAction,
+    this.tertiaryAction,
+    this.tertiaryIcon,
+    this.onTertiaryAction,
     this.primaryColor = AppColors.inkBlue,
     this.primaryBackground = AppColors.inkBlue,
     this.secondaryColor = AppColors.textPrimary,
@@ -1062,6 +1107,11 @@ class _AlertCard extends StatelessWidget {
   final Color primaryColor;
   final Color primaryBackground;
   final Color secondaryColor;
+
+  /// Accion opcional entre el boton principal y "Descartar".
+  final String? tertiaryAction;
+  final IconData? tertiaryIcon;
+  final VoidCallback? onTertiaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1238,6 +1288,43 @@ class _AlertCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 7),
+          if (tertiaryAction != null) ...[
+            SizedBox(
+              height: 40,
+              child: OutlinedButton(
+                onPressed: onTertiaryAction,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.brand,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.brand),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (tertiaryIcon != null) ...[
+                      Icon(tertiaryIcon, size: 17),
+                      const SizedBox(width: 7),
+                    ],
+                    Flexible(
+                      child: Text(
+                        tertiaryAction!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
           SizedBox(
             height: 40,
             child: OutlinedButton(

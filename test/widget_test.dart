@@ -45,6 +45,32 @@ void main() {
     expect(find.text('Acceder al Consultorio'), findsOneWidget);
   });
 
+  testWidgets('con sesion guardada abre el panel sin pedir credenciales', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    await tester.pumpWidget(MindjoraApp(auth: authFalso, sesionActiva: true));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PsychologistHomeScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+  });
+
+  testWidgets('cerrar sesion desde la sesion restaurada vuelve al login', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    await tester.pumpWidget(MindjoraApp(auth: authFalso, sesionActiva: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Perfil profesional'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.logout_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
   testWidgets('login header and two-factor panel fit a narrow mobile screen', (
     tester,
   ) async {
@@ -244,8 +270,8 @@ void main() {
     expect(find.byType(PsychologistPracticeSettingsScreen), findsOneWidget);
     expect(find.text('Gestión de Práctica y Tarifas'), findsOneWidget);
     expect(find.text('Modalidad de Atención'), findsOneWidget);
-    expect(find.text('Esquema de Tarifas y Convenios'), findsOneWidget);
-    expect(find.text('Horarios Semanales Atómicos'), findsOneWidget);
+    expect(find.text('Tarifas y convenios'), findsOneWidget);
+    expect(find.text('Horarios semanales'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Volver a la agenda'));
@@ -289,7 +315,8 @@ void main() {
     expect(find.text('Karen Lucia Zapata Castaño'), findsWidgets);
     // El texto de la alerta es el que escribio el trigger en la base.
     expect(
-      find.text('Animo bajo en 3 dias consecutivos (ultimo registro: 12 de 100).'),
+      find.text('Tuvo 3 días seguidos con ánimo bajo. El último registro '
+          'fue de 12 puntos sobre 100.'),
       findsOneWidget,
     );
     // El bloque que antes prometia un equipo de guardia ahora explica las

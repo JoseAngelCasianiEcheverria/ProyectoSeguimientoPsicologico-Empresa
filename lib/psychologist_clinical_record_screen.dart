@@ -10,9 +10,9 @@ import 'package:mindjora_clinica/theme/tokens.dart';
 
 /// Ficha clinica de una cita (RF11).
 ///
-/// Una nota por cita: notas de la sesion, diagnostico definitivo y plan
-/// terapeutico. Todo se guarda en `nota_clinica` (migracion 18), que solo ve el
-/// psicologo que atendio la cita y el administrador.
+/// Una nota por cita. El psicologo elige entre SOAP y BIRP con un boton y
+/// completa las cuatro secciones del formato. No se guarda hasta que las
+/// cuatro tengan al menos [FichaClinica.minimoPalabrasPorSeccion] palabras.
 class PsychologistClinicalRecordScreen extends StatefulWidget {
   const PsychologistClinicalRecordScreen({super.key, required this.cita});
 
@@ -25,43 +25,63 @@ class PsychologistClinicalRecordScreen extends StatefulWidget {
 
 class _PsychologistClinicalRecordScreenState
     extends State<PsychologistClinicalRecordScreen> {
-  final _notas = TextEditingController();
-  final _diagnostico = TextEditingController();
-  final _plan = TextEditingController();
+  late final Map<FormatoNota, Map<String, TextEditingController>> _controles;
 
+  FormatoNota _formato = FormatoNota.soap;
   FichaClinica? _guardada;
   bool _cargando = true;
   bool _guardando = false;
+  bool _mostrarErrores = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _notas.addListener(_alCambiar);
-    _diagnostico.addListener(_alCambiar);
-    _plan.addListener(_alCambiar);
+    _controles = <FormatoNota, Map<String, TextEditingController>>{
+      for (final formato in FormatoNota.values)
+        formato: <String, TextEditingController>{
+          for (final seccion in formato.secciones)
+            seccion.clave: TextEditingController(),
+        },
+    };
+    for (final porSeccion in _controles.values) {
+      for (final controlador in porSeccion.values) {
+        controlador.addListener(_alCambiar);
+      }
+    }
     _cargar();
   }
 
   @override
   void dispose() {
-    _notas.dispose();
-    _diagnostico.dispose();
-    _plan.dispose();
+    for (final porSeccion in _controles.values) {
+      for (final controlador in porSeccion.values) {
+        controlador.dispose();
+      }
+    }
     super.dispose();
   }
 
-  void _alCambiar() => setState(() {});
+  void _alCambiar() {
+    if (mounted) setState(() {});
+  }
 
-  String get _notasGuardadas => _guardada?.notas ?? '';
-  String get _diagnosticoGuardado => _guardada?.diagnosticoDefinitivo ?? '';
-  String get _planGuardado => _guardada?.planTerapeutico ?? '';
+  Map<String, TextEditingController> get _campos => _controles[_formato]!;
 
-  /// Hay cambios sin guardar respecto a lo que vino de la base.
-  bool get _sucio =>
-      _notas.text != _notasGuardadas ||
-      _diagnostico.text != _diagnosticoGuardado ||
-      _plan.text != _planGuardado;
+  /// Hay cambios sin guardar en el formato visible.
+  bool get _sucio {
+    final guardada = _guardada;
+    if (guardada == null) {
+      return _formato != FormatoNota.soap ||
+          _campos.values.any((controlador) => controlador.text.trim().isNotEmpty);
+    }
+    if (_formato != guardada.formato) return true;
+    return _formato.secciones.any(
+      (seccion) =>
+          _campos[seccion.clave]!.text.trim() !=
+          guardada.seccion(seccion.clave).trim(),
+    );
+  }
 
   Future<void> _cargar() async {
     setState(() {
@@ -86,29 +106,78 @@ class _PsychologistClinicalRecordScreenState
 
   void _aplicar(FichaClinica? ficha) {
     _guardada = ficha;
-    _notas.text = ficha?.notas ?? '';
-    _diagnostico.text = ficha?.diagnosticoDefinitivo ?? '';
-    _plan.text = ficha?.planTerapeutico ?? '';
+    _formato = ficha?.formato ?? FormatoNota.soap;
+    for (final porSeccion in _controles.values) {
+      for (final controlador in porSeccion.values) {
+        if (controlador.text.isNotEmpty) controlador.text = '';
+      }
+    }
+    if (ficha != null) {
+      for (final seccion in ficha.formato.secciones) {
+        _controles[ficha.formato]![seccion.clave]!.text =
+            ficha.seccion(seccion.clave);
+      }
+    }
+    _mostrarErrores = false;
   }
 
   void _showNotice(String message) => mostrarAviso(context, message);
 
+  void _cambiarFormato() {
+    if (_guardando) return;
+    setState(() {
+      _formato = _formato == FormatoNota.soap
+          ? FormatoNota.birp
+          : FormatoNota.soap;
+      _mostrarErrores = false;
+    });
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
+
+    final secciones = <String, String>{
+      for (final seccion in _formato.secciones)
+        seccion.clave: _campos[seccion.clave]!.text.trim(),
+    };
+    final faltantes = _formato.secciones.where(
+      (seccion) =>
+          FichaClinica.contarPalabras(secciones[seccion.clave]!) <
+          FichaClinica.minimoPalabrasPorSeccion,
+    );
+    if (faltantes.isNotEmpty) {
+      setState(() => _mostrarErrores = true);
+      _showNotice(
+        'Completa las cuatro secciones con al menos '
+        '${FichaClinica.minimoPalabrasPorSeccion} palabras cada una.',
+      );
+      return;
+    }
+
     setState(() => _guardando = true);
     try {
       final ficha = FichaClinica(
         idCita: widget.cita.id,
-        notas: _notas.text.trim(),
-        diagnosticoDefinitivo: _diagnostico.text.trim(),
-        planTerapeutico: _plan.text.trim(),
+        formato: _formato,
+        secciones: secciones,
         actualizadoEn: _guardada?.actualizadoEn,
       );
       await PsicologoData.resolver().guardarFicha(ficha);
       if (!mounted) return;
+
+      // El borrador del otro formato no se guarda; se limpia para que no
+      // parezca que quedo escrito en la ficha.
+      for (final entrada in _controles.entries) {
+        if (entrada.key == _formato) continue;
+        for (final controlador in entrada.value.values) {
+          controlador.clear();
+        }
+      }
+
       setState(() {
         _guardando = false;
         _guardada = ficha.copyWith(actualizadoEn: DateTime.now());
+        _mostrarErrores = false;
       });
       _showNotice('Ficha clinica guardada.');
     } on RepositoryException catch (e) {
@@ -123,7 +192,8 @@ class _PsychologistClinicalRecordScreenState
   }
 
   void _descartar() {
-    setState(() => _aplicar(_guardada));
+    _aplicar(_guardada);
+    setState(() {});
   }
 
   Future<void> _confirmarSalida() async {
@@ -213,30 +283,13 @@ class _PsychologistClinicalRecordScreenState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _encabezado(),
+          const SizedBox(height: AppSpacing.md),
+          _selectorFormato(),
           const SizedBox(height: AppSpacing.lg),
-          AppTextArea(
-            label: 'Notas de la sesion',
-            fieldKey: const Key('notasField'),
-            controller: _notas,
-            hintText: 'Que se trabajo, como respondio la persona...',
-            enabled: !_guardando,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextArea(
-            label: 'Diagnostico definitivo',
-            fieldKey: const Key('diagnosticoField'),
-            controller: _diagnostico,
-            hintText: 'Impresion diagnostica de esta cita',
-            enabled: !_guardando,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextArea(
-            label: 'Plan terapeutico',
-            fieldKey: const Key('planField'),
-            controller: _plan,
-            hintText: 'Proximos pasos, tareas y seguimiento',
-            enabled: !_guardando,
-          ),
+          for (var i = 0; i < _formato.secciones.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.md),
+            _campoSeccion(_formato.secciones[i]),
+          ],
           const SizedBox(height: AppSpacing.xl),
           Row(
             children: [
@@ -270,6 +323,114 @@ class _PsychologistClinicalRecordScreenState
           ),
         ],
       ),
+    );
+  }
+
+  /// Boton que intercambia SOAP y BIRP.
+  ///
+  /// Cada formato conserva su borrador mientras no se guarde, para que el
+  /// intercambio no borre lo escrito por error.
+  Widget _selectorFormato() {
+    final alterno = _formato == FormatoNota.soap
+        ? FormatoNota.birp
+        : FormatoNota.soap;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.description_outlined,
+                size: 18,
+                color: AppColors.brand,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(_formato.titulo, style: AppTypography.h4),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xxs,
+                ),
+                decoration: BoxDecoration(
+                  color: AppSemanticColors.successBg,
+                  border: Border.all(
+                    color: AppSemanticColors.successFg.withValues(alpha: .35),
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadii.chip),
+                ),
+                child: Text(
+                  _formato.codigo,
+                  style: AppTypography.micro.copyWith(
+                    color: AppSemanticColors.successFg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(_formato.descripcion, style: AppTypography.caption),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Cada seccion necesita al menos '
+            '${FichaClinica.minimoPalabrasPorSeccion} palabras.',
+            style: AppTypography.caption.copyWith(
+              color: AppColors.textSecondaryAlt2,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            key: const Key('formatoToggle'),
+            onPressed: _guardando ? null : _cambiarFormato,
+            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+            label: Text('Cambiar a ${alterno.titulo}'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.brand,
+              side: const BorderSide(color: AppColors.brand),
+              minimumSize: const Size(0, AppComponentMetrics.buttonHeight),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _campoSeccion(SeccionNota seccion) {
+    final controlador = _campos[seccion.clave]!;
+    final palabras = FichaClinica.contarPalabras(controlador.text);
+    final suficiente = palabras >= FichaClinica.minimoPalabrasPorSeccion;
+    final error = _mostrarErrores && !suficiente
+        ? 'Escribe al menos ${FichaClinica.minimoPalabrasPorSeccion} palabras.'
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextArea(
+          label: '${seccion.clave} - ${seccion.titulo}',
+          fieldKey: Key('seccion_${seccion.clave}'),
+          controller: controlador,
+          hintText: seccion.ayuda,
+          errorText: error,
+          enabled: !_guardando,
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            '$palabras/${FichaClinica.minimoPalabrasPorSeccion} palabras',
+            style: AppTypography.micro.copyWith(
+              color: suficiente
+                  ? AppSemanticColors.successFg
+                  : AppColors.textSecondary,
+              fontWeight: suficiente ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
