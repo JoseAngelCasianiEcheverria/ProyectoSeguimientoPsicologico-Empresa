@@ -9,6 +9,8 @@ import 'models/tarea.dart';
 import 'psychologist_chat_screen.dart';
 import 'repositories/psicologo_data_source.dart';
 import 'shared/avisos.dart';
+import 'shared/widgets/app_avatar.dart';
+import 'shared/widgets/loading_state.dart';
 import 'theme/tokens.dart';
 
 
@@ -1372,24 +1374,7 @@ class _EstadoCarga extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SurfaceCard(
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              mensaje,
-              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
-    );
+    return AppLoadingState(message: mensaje);
   }
 }
 
@@ -1497,23 +1482,11 @@ class _InitialTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: background,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        initials,
-        style: TextStyle(
-          color: color,
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    return AppAvatar(
+      name: initials,
+      size: 42,
+      backgroundColor: background,
+      foregroundColor: color,
     );
   }
 }

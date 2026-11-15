@@ -4,6 +4,7 @@ import 'package:mindjora_clinica/models/ficha_clinica.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/app_input.dart';
+import 'package:mindjora_clinica/shared/widgets/app_modal.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -197,24 +198,20 @@ class _PsychologistClinicalRecordScreenState
   }
 
   Future<void> _confirmarSalida() async {
-    final salir = await showDialog<bool>(
+    final salir = await showAppModal<bool>(
       context: context,
-      builder: (contexto) => AlertDialog(
-        title: const Text('Tienes cambios sin guardar'),
-        content: const Text(
-          'Si sales ahora, lo escrito en la ficha se pierde.',
+      title: 'Tienes cambios sin guardar',
+      child: const Text('Si sales ahora, lo escrito en la ficha se pierde.'),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Seguir editando'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(contexto, false),
-            child: const Text('Seguir editando'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(contexto, true),
-            child: const Text('Salir sin guardar'),
-          ),
-        ],
-      ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Salir sin guardar'),
+        ),
+      ],
     );
     if (salir == true && mounted) Navigator.of(context).pop();
   }

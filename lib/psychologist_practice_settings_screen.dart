@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_modal.dart';
+import 'package:mindjora_clinica/shared/widgets/app_select.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
 
@@ -195,30 +197,28 @@ class _PsychologistPracticeSettingsScreenState
     final id = _idPsicologo;
     if (id == null) return;
     _tarifaControl.text = '${(_tarifaBase ?? 150000).round()}';
-    final valor = await showDialog<num>(
+    final valor = await showAppModal<num>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tarifa particular'),
-        content: TextField(
-          key: const Key('standardRateField'),
-          controller: _tarifaControl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Valor en COP'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            key: const Key('saveStandardRateButton'),
-            onPressed: () => Navigator.of(context).pop(
-              _parseCop(_tarifaControl.text),
-            ),
-            child: const Text('Guardar'),
-          ),
-        ],
+      title: 'Tarifa particular',
+      child: TextField(
+        key: const Key('standardRateField'),
+        controller: _tarifaControl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(labelText: 'Valor en COP'),
       ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('saveStandardRateButton'),
+          onPressed: () => Navigator.of(context).pop(
+            _parseCop(_tarifaControl.text),
+          ),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
     if (!mounted || valor == null) return;
     if (valor <= 0) {
@@ -738,29 +738,13 @@ class _PsychologistPracticeSettingsScreenState
             ),
           ),
           const SizedBox(height: 7),
-          DropdownButtonFormField<String>(
-            key: const Key('cancellationPolicyDropdown'),
-            initialValue: _cancellationNotice,
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: AppColors.background,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 9,
-              ),
-              border: OutlineInputBorder(
-                borderSide: const BorderSide(color: AppColors.border),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderSide: const BorderSide(color: AppColors.border),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            items: const [
-              DropdownMenuItem(value: '12 horas', child: Text('12 horas')),
-              DropdownMenuItem(value: '24 horas', child: Text('24 horas')),
-              DropdownMenuItem(value: '48 horas', child: Text('48 horas')),
+          AppSelect<String>(
+            fieldKey: const Key('cancellationPolicyDropdown'),
+            value: _cancellationNotice,
+            options: const <AppSelectOption<String>>[
+              AppSelectOption<String>(value: '12 horas', label: '12 horas'),
+              AppSelectOption<String>(value: '24 horas', label: '24 horas'),
+              AppSelectOption<String>(value: '48 horas', label: '48 horas'),
             ],
             onChanged: (value) {
               if (value != null) setState(() => _cancellationNotice = value);

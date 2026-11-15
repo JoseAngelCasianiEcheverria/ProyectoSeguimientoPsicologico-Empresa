@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/core/enfoques_terapeuticos.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_controls.dart';
 import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -461,7 +462,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Radio<_PracticeMode>(value: mode, activeColor: AppColors.inkBlue),
+              AppRadio(
+                selected: isSelected,
+                onChanged: () => setState(() => _practiceMode = mode),
+              ),
               const SizedBox(width: 4),
               Icon(icon, color: AppColors.textSecondary, size: 18),
               const SizedBox(width: 8),

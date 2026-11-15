@@ -16,9 +16,9 @@ class AppSelectOption<T> {
 
 class AppSelect<T> extends StatelessWidget {
   const AppSelect({
-    required this.label,
     required this.options,
     super.key,
+    this.label,
     this.value,
     this.onChanged,
     this.hint,
@@ -26,7 +26,7 @@ class AppSelect<T> extends StatelessWidget {
     this.enabled = true,
   });
 
-  final String label;
+  final String? label;
   final List<AppSelectOption<T>> options;
   final T? value;
   final ValueChanged<T?>? onChanged;

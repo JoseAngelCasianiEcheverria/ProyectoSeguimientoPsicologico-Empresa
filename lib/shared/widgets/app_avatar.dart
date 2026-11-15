@@ -16,6 +16,8 @@ class AppAvatar extends StatelessWidget {
     this.imageUrl,
     this.size = 40,
     this.online = false,
+    this.backgroundColor = AppColors.backgroundSoft2,
+    this.foregroundColor = AppColors.brand,
   });
 
   final String? name;
@@ -23,12 +25,16 @@ class AppAvatar extends StatelessWidget {
   final double size;
   final bool online;
 
+  /// Permite conservar el color de severidad en las pantallas de alertas.
+  final Color backgroundColor;
+  final Color foregroundColor;
+
   @override
   Widget build(BuildContext context) {
     final inicial = Text(
       iniciales(name),
       style: AppTypography.h4.copyWith(
-        color: AppColors.brand,
+        color: foregroundColor,
         fontSize: size * 0.36,
       ),
     );
@@ -44,9 +50,9 @@ class AppAvatar extends StatelessWidget {
             width: size,
             height: size,
             clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.backgroundSoft2,
+              color: backgroundColor,
               boxShadow: AppShadows.avatar,
             ),
             child: imageUrl == null
