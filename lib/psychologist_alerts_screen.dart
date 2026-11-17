@@ -10,6 +10,8 @@ import 'psychologist_chat_screen.dart';
 import 'repositories/psicologo_data_source.dart';
 import 'shared/avisos.dart';
 import 'shared/widgets/app_avatar.dart';
+import 'shared/widgets/app_header.dart';
+import 'shared/widgets/app_scaffold.dart';
 import 'shared/widgets/loading_state.dart';
 import 'theme/tokens.dart';
 
@@ -324,19 +326,15 @@ class _PsychologistAlertsScreenState extends State<PsychologistAlertsScreen> {
 
     if (widget.embedded) return contenido;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        title: const Text(
-          'Alertas',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'serif',
-          ),
+    return AppScaffold(
+      header: AppHeader(
+        title: 'Alertas',
+        leading: IconButton(
+          tooltip: 'Volver',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
         ),
+        translucent: false,
       ),
       body: contenido,
     );

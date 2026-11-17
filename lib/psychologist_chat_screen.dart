@@ -4,6 +4,8 @@ import 'core/iniciales.dart';
 import 'models/mensaje_chat.dart';
 import 'repositories/psicologo_data_source.dart';
 import 'shared/avisos.dart';
+import 'shared/widgets/app_header.dart';
+import 'shared/widgets/app_scaffold.dart';
 import 'theme/tokens.dart';
 
 /// Chat privado entre el psicologo y un paciente.
@@ -139,64 +141,64 @@ class _PsychologistChatScreenState extends State<PsychologistChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        titleSpacing: 0,
-        title: Row(
+    final avatar = Container(
+      width: 36,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.backgroundSoft2,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadii.full),
+      ),
+      child: Text(
+        iniciales(widget.nombrePaciente),
+        style: AppTypography.caption.copyWith(
+          color: AppColors.brand,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return AppScaffold(
+      header: AppHeader(
+        title: widget.nombrePaciente,
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.backgroundSoft2,
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(AppRadii.full),
-              ),
-              child: Text(
-                iniciales(widget.nombrePaciente),
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.brand,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            IconButton(
+              tooltip: 'Volver',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.nombrePaciente,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.h4,
-                  ),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Conversación privada',
-                        style: AppTypography.micro.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            avatar,
+            const SizedBox(width: AppSpacing.xs),
           ],
         ),
+        bottom: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 11,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                'Conversación privada',
+                style: AppTypography.micro.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        translucent: false,
       ),
       body: SafeArea(
         top: false,

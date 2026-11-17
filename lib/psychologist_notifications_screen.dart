@@ -3,6 +3,8 @@ import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
 import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_header.dart';
+import 'package:mindjora_clinica/shared/widgets/app_scaffold.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -128,22 +130,25 @@ class _PsychologistNotificationsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        title: const Text('Centro de notificaciones'),
-        actions: [
+    return AppScaffold(
+      header: AppHeader(
+        title: 'Centro de notificaciones',
+        leading: IconButton(
+          tooltip: 'Volver',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        actions: <Widget>[
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _cargar,
             icon: const Icon(Icons.sync_rounded),
           ),
         ],
+        translucent: false,
       ),
       body: SafeArea(
+        top: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),

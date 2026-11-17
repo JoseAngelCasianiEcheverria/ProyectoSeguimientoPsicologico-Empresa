@@ -3,8 +3,10 @@ import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/ficha_clinica.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_header.dart';
 import 'package:mindjora_clinica/shared/widgets/app_input.dart';
 import 'package:mindjora_clinica/shared/widgets/app_modal.dart';
+import 'package:mindjora_clinica/shared/widgets/app_scaffold.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -223,15 +225,18 @@ class _PsychologistClinicalRecordScreenState
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_guardando) _confirmarSalida();
       },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.background,
-          foregroundColor: AppColors.textPrimary,
-          elevation: 0,
-          title: const Text('Ficha clinica'),
+      child: AppScaffold(
+        header: AppHeader(
+          title: 'Ficha clinica',
+          leading: IconButton(
+            tooltip: 'Volver',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          translucent: false,
         ),
         body: SafeArea(
+          top: false,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
@@ -448,7 +453,7 @@ class _PsychologistClinicalRecordScreenState
           Text(nombre, style: AppTypography.h2),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '$fechaTexto · ${cita.modalidad.etiqueta}',
+            '$fechaTexto Â· ${cita.modalidad.etiqueta}',
             style: AppTypography.caption,
           ),
           if (cita.motivoConsulta case final motivo?) ...[

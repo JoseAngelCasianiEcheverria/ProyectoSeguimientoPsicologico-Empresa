@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_header.dart';
 import 'package:mindjora_clinica/shared/widgets/app_modal.dart';
+import 'package:mindjora_clinica/shared/widgets/app_scaffold.dart';
 import 'package:mindjora_clinica/shared/widgets/app_select.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -254,12 +256,14 @@ class _PsychologistPracticeSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: AppColors.background,
-        title: const SizedBox.shrink(),
+    return AppScaffold(
+      header: AppHeader(
+        leading: IconButton(
+          tooltip: 'Volver',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        translucent: false,
       ),
       body: SafeArea(
         top: false,
@@ -518,12 +522,9 @@ class _PsychologistPracticeSettingsScreenState
                   ),
                   child: Row(
                     children: [
-                      // shortcut: `psicologo.tarifa_base` guarda un solo monto
-                      // sin moneda; los 40 USD son el valor de diseno y G10
-                      // (tabla `tarifa`) sigue pendiente.
                       Expanded(
                         child: Text(
-                          '\$ 40 USD / ${_cop(_tarifaBase)} COP',
+                          '\$  ${_cop(_tarifaBase)} COP',
                           style: const TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 13,

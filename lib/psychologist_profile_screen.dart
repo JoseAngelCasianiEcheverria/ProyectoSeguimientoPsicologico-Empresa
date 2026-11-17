@@ -9,6 +9,7 @@ import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/app_input.dart';
+import 'package:mindjora_clinica/shared/widgets/app_scaffold.dart';
 import 'package:mindjora_clinica/shared/widgets/surfaces.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
@@ -347,8 +348,7 @@ class _PsychologistProfileScreenState extends State<PsychologistProfileScreen> {
         if (!mounted || !salir) return;
         navigator.pop();
       },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
+      child: AppScaffold(
         body: SafeArea(child: _cargando ? _vistaCargando() : _errorOCuerpo()),
         // La barra aparece solo cuando hay algo que guardar. Se desliza desde
         // abajo, que es el momento de la pantalla: el resto no se mueve.

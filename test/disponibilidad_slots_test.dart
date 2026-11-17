@@ -136,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fake.tarifaGuardada, 200000);
-      expect(find.text('\$ 40 USD / 200.000 COP'), findsOneWidget);
+      expect(find.text('\$  200.000 COP'), findsOneWidget);
     });
   });
 }
