@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/models/analisis_ia.dart';
 import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/ficha_clinica.dart';
+import 'package:mindjora_clinica/psychologist_tests_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/app_header.dart';
@@ -37,6 +39,10 @@ class _PsychologistClinicalRecordScreenState
   bool _mostrarErrores = false;
   String? _error;
 
+  /// Sugerencias de IA ya guardadas para esta cita.
+  List<AnalisisIa> _analisis = const <AnalisisIa>[];
+  bool _cargandoAnalisis = true;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +59,28 @@ class _PsychologistClinicalRecordScreenState
       }
     }
     _cargar();
+    _cargarAnalisis();
+  }
+
+  /// Lee las sugerencias guardadas; si falla, la ficha sigue funcionando.
+  Future<void> _cargarAnalisis() async {
+    try {
+      final analisis =
+          await PsicologoData.resolver().analisisDeCita(widget.cita.id);
+      if (!mounted) return;
+      setState(() => _analisis = analisis);
+    } catch (_) {
+      // Sin sugerencias: la seccion queda con el boton para abrir los tests.
+    } finally {
+      if (mounted) setState(() => _cargandoAnalisis = false);
+    }
+  }
+
+  Future<void> _abrirTests() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PsychologistTestsScreen()),
+    );
+    if (mounted) await _cargarAnalisis();
   }
 
   @override
@@ -286,6 +314,8 @@ class _PsychologistClinicalRecordScreenState
         children: [
           _encabezado(),
           const SizedBox(height: AppSpacing.md),
+          _apoyoIa(),
+          const SizedBox(height: AppSpacing.md),
           _selectorFormato(),
           const SizedBox(height: AppSpacing.lg),
           for (var i = 0; i < _formato.secciones.length; i++) ...[
@@ -322,6 +352,61 @@ class _PsychologistClinicalRecordScreenState
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Sugerencias de apoyo de la IA para la sesion, ya guardadas por cita.
+  ///
+  /// El analisis se pide desde los tests (Edge Function `analisis-test`); aqui
+  /// solo se leen para que el psicologo las tenga delante al escribir la nota.
+  Widget _apoyoIa() {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome_outlined,
+                size: 18,
+                color: AppColors.brand,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                child: Text('Apoyo con IA', style: AppTypography.h4),
+              ),
+              if (_cargandoAnalisis)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (_analisis.isEmpty)
+            const Text(
+              'Asigna un test al paciente; el resultado y la sugerencia de IA '
+              'aparecerán aquí cuando lo complete.',
+              style: AppTypography.caption,
+            )
+          else
+            for (var i = 0; i < _analisis.length; i++) ...[
+              if (i > 0) const Divider(height: AppSpacing.lg),
+              TarjetaAnalisis(analisis: _analisis[i]),
+            ],
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton(
+            onPressed: _abrirTests,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(
+                AppComponentMetrics.buttonHeight,
+              ),
+            ),
+            child: const Text('Asignar test'),
           ),
         ],
       ),

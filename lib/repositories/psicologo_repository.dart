@@ -5,6 +5,7 @@ import '../core/app_config.dart';
 import '../core/join_reader.dart';
 import '../core/supabase_client.dart';
 import '../models/alerta.dart';
+import '../models/analisis_ia.dart';
 import '../models/cita.dart';
 import '../models/ficha_clinica.dart';
 import '../models/mensaje_chat.dart';
@@ -768,9 +769,169 @@ class PsicologoRepository implements PsicologoDataSource {
     }
   }
 
+  /// Crea la tarea con la que el paciente completa el instrumento.
+  @override
+  Future<void> asignarTestComoTarea({
+    required int idPsicologo,
+    required int idPaciente,
+    required String instrumento,
+  }) async {
+    final cliente = await _cliente;
+    try {
+      await cliente.from('tarea_recomendada').insert(<String, dynamic>{
+        'id_paciente': idPaciente,
+        'id_psicologo': idPsicologo,
+        'descripcion': 'Completar test $instrumento',
+        'fecha_asignacion': DateTime.now().toUtc().toIso8601String(),
+        'completada': false,
+      });
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        e.code == '42501'
+            ? 'La base no permite asignar tareas todavia (falta la '
+                'migracion 22).'
+            : 'No se pudo asignar el test (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
+  /// Guarda el resultado de un test en `evaluacion_paciente`.
+  ///
+  /// Una cita puede repetir el instrumento, asi que primero se busca la fila;
+  /// si existe se actualiza y si no se inserta. No se usa `upsert` porque
+  /// `id_cita` no esta declarado unico en la base real.
+  @override
+  Future<void> guardarEvaluacionTest(EvaluacionTest evaluacion) async {
+    final cliente = await _cliente;
+    try {
+      final tests = await cliente
+          .from('test_psicometrico')
+          .select('id_test')
+          .eq('codigo', evaluacion.instrumento)
+          .maybeSingle();
+      if (tests == null) {
+        throw RepositoryException(
+          'El instrumento ${evaluacion.instrumento} no esta en el catalogo '
+          '(migracion 21).',
+        );
+      }
+
+      final valores = <String, dynamic>{
+        'id_cita': evaluacion.idCita,
+        'id_paciente': evaluacion.idPaciente,
+        'id_test': tests['id_test'],
+        'puntaje_total': evaluacion.puntaje,
+        'respuestas': evaluacion.respuestas,
+        'completado': true,
+        'fecha_completado': DateTime.now().toUtc().toIso8601String(),
+      };
+
+      final existente = await cliente
+          .from('evaluacion_paciente')
+          .select('id_evaluacion')
+          .eq('id_cita', evaluacion.idCita)
+          .eq('id_test', tests['id_test'])
+          .maybeSingle();
+
+      if (existente == null) {
+        await cliente.from('evaluacion_paciente').insert(valores);
+      } else {
+        await cliente
+            .from('evaluacion_paciente')
+            .update(valores)
+            .eq('id_evaluacion', existente['id_evaluacion']);
+      }
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    } on PostgrestException catch (e) {
+      throw RepositoryException(
+        e.code == '42P01'
+            ? 'Falta la tabla de evaluaciones (migracion 21).'
+            : e.code == '42703'
+                ? 'Falta la migracion 21 (respuestas del test).'
+                : 'No se pudo guardar el resultado (${e.code ?? 'sin codigo'}).',
+        esRed: e.code == 'PGRST301' || e.message.contains('JWT'),
+      );
+    }
+  }
+
+  /// Llama a la Edge Function `analisis-test`.
+  ///
+  /// La funcion guarda la sugerencia en `analisis_test_ia`; aqui solo se
+  /// devuelve lo que respondio para pintarlo sin releer la tabla.
+  @override
+  Future<AnalisisIa> analizarTestConIa({
+    required EvaluacionTest evaluacion,
+    required int idPsicologo,
+    required int maximo,
+    String? nota,
+  }) async {
+    final cliente = await _cliente;
+    try {
+      final respuesta = await cliente.functions.invoke(
+        'analisis-test',
+        body: <String, dynamic>{
+          'idCita': evaluacion.idCita,
+          'idPsicologo': idPsicologo,
+          'instrumento': evaluacion.instrumento,
+          'puntaje': evaluacion.puntaje,
+          'maximo': maximo,
+          'respuestas': evaluacion.respuestas,
+          if (nota != null && nota.trim().isNotEmpty) 'nota': nota,
+        },
+      );
+      final datos = respuesta.data;
+      if (datos is! Map<String, dynamic>) {
+        throw const RepositoryException(
+          'La IA devolvio una respuesta que no se pudo leer.',
+        );
+      }
+      if (datos['error'] != null) {
+        throw RepositoryException('${datos['error']}');
+      }
+      return AnalisisIa(
+        instrumento: evaluacion.instrumento,
+        puntaje: evaluacion.puntaje,
+        resumen: '${datos['resumen'] ?? ''}',
+        sugerencias: datos['sugerencias'] is List
+            ? (datos['sugerencias'] as List)
+                .map((valor) => valor.toString())
+                .toList()
+            : const <String>[],
+        prioridad: '${datos['prioridad'] ?? 'media'}',
+      );
+    } on FunctionException catch (e) {
+      final detalle = e.details;
+      final mensaje = detalle is Map && detalle['error'] != null
+          ? '${detalle['error']}'
+          : 'La IA no esta disponible (${e.status}). Si la funcion '
+              '`analisis-test` no esta desplegada, el estado sera 404.';
+      throw RepositoryException(mensaje, esRed: e.status >= 500);
+    } on AppConfigException catch (e) {
+      throw RepositoryException(e.message, esRed: true);
+    }
+  }
+
+  /// Sugerencias ya guardadas de una cita.
+  @override
+  Future<List<AnalisisIa>> analisisDeCita(int idCita) async {
+    final cliente = await _cliente;
+    final filas = await _enviar(() async {
+      final respuesta = await cliente
+          .from('analisis_test_ia')
+          .select('instrumento, puntaje, sugerencia, creado_en')
+          .eq('id_cita', idCita)
+          .order('creado_en', ascending: false);
+      return respuesta.cast<Map<String, dynamic>>();
+    });
+    return filas.map(AnalisisIa.desdeFila).toList();
+  }
+
   /// Traduce el error de PostgREST a algo mostrable.
-  Future<List<Map<String, dynamic>>> _enviar(
-    Future<List<Map<String, dynamic>>> Function() accion,
+  Future<List<Map<String, dynamic>>> _enviar(    Future<List<Map<String, dynamic>>> Function() accion,
   ) async {
     try {
       return await accion();

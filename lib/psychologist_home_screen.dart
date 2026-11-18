@@ -4,6 +4,7 @@ import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
 import 'package:mindjora_clinica/psychologist_notifications_screen.dart';
 import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
 import 'package:mindjora_clinica/psychologist_profile_screen.dart';
+import 'package:mindjora_clinica/psychologist_tests_screen.dart';
 import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -77,7 +78,9 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
   void _irAPerfil() => _cambiarTab(3);
 
   void _openTestsInfo() {
-    _showNotice('Los tests todavía no están disponibles.');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PsychologistTestsScreen()),
+    );
   }
 
   Future<void> _abrirVideollamada(Cita cita) async {
@@ -598,8 +601,8 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
             key: const Key('summaryTests'),
             icon: Icons.task_alt_rounded,
             label: 'TESTS',
-            value: '--',
-            subtitle: 'Completados',
+            value: '5',
+            subtitle: 'Instrumentos',
             color: PortalColors.ink,
             background: PortalColors.sand,
             onTap: _openTestsInfo,

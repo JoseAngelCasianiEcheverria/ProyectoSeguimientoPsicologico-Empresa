@@ -1,4 +1,5 @@
 import 'package:mindjora_clinica/models/alerta.dart';
+import 'package:mindjora_clinica/models/analisis_ia.dart';
 import 'package:mindjora_clinica/models/cita.dart';
 import 'package:mindjora_clinica/models/ficha_clinica.dart';
 import 'package:mindjora_clinica/models/mensaje_chat.dart';
@@ -301,6 +302,70 @@ class FakePsicologoData implements PsicologoDataSource {
     final error = errorAlGuardar;
     if (error != null) throw RepositoryException(error);
     tarifaGuardada = tarifa;
+  }
+
+  /// Ultima evaluacion recibida por [guardarEvaluacionTest].
+  EvaluacionTest? evaluacionGuardada;
+
+  /// Ultimo test asignado por [asignarTestComoTarea].
+  ({int idPsicologo, int idPaciente, String instrumento})? tareaAsignada;
+
+  @override
+  Future<void> asignarTestComoTarea({
+    required int idPsicologo,
+    required int idPaciente,
+    required String instrumento,
+  }) async {
+    llamadas.add('asignarTestComoTarea($instrumento)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    tareaAsignada = (
+      idPsicologo: idPsicologo,
+      idPaciente: idPaciente,
+      instrumento: instrumento,
+    );
+  }
+
+  /// Analisis que devuelve [analizarTestConIa].
+  AnalisisIa analisisRespuesta = const AnalisisIa(
+    instrumento: 'PHQ-9',
+    puntaje: 12,
+    resumen: 'Resumen de prueba.',
+    sugerencias: <String>['Sugerencia de prueba.'],
+    prioridad: 'media',
+  );
+
+  List<AnalisisIa> analisisGuardados = const <AnalisisIa>[];
+
+  @override
+  Future<void> guardarEvaluacionTest(EvaluacionTest evaluacion) async {
+    llamadas.add('guardarEvaluacionTest(${evaluacion.instrumento})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    evaluacionGuardada = evaluacion;
+  }
+
+  @override
+  Future<AnalisisIa> analizarTestConIa({
+    required EvaluacionTest evaluacion,
+    required int idPsicologo,
+    required int maximo,
+    String? nota,
+  }) async {
+    llamadas.add('analizarTestConIa(${evaluacion.instrumento})');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    final error = errorAlGuardar;
+    if (error != null) throw RepositoryException(error);
+    return analisisRespuesta;
+  }
+
+  @override
+  Future<List<AnalisisIa>> analisisDeCita(int idCita) async {
+    llamadas.add('analisisDeCita($idCita)');
+    if (duracionCarga > Duration.zero) await Future<void>.delayed(duracionCarga);
+    return analisisGuardados;
   }
 
   /// Mismo reparto que la base sembrada: cuatro citas y la inmediata es una

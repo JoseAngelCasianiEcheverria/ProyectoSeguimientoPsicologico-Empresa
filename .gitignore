@@ -69,3 +69,6 @@ env/
 key.properties
 *.jks
 *.keystore
+
+# Estado local de la CLI de Supabase
+supabase/.temp/

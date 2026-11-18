@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/alerta.dart';
+import '../models/analisis_ia.dart';
 import '../models/cita.dart';
 import '../models/ficha_clinica.dart';
 import '../models/mensaje_chat.dart';
@@ -141,6 +142,36 @@ abstract interface class PsicologoDataSource {
 
   /// Guarda la tarifa base del psicologo.
   Future<void> actualizarTarifaBase(int idPsicologo, num tarifa);
+
+  /// Asigna un instrumento al paciente como tarea terapeutica.
+  ///
+  /// El psicologo no aplica los tests: crea una fila en `tarea_recomendada` y
+  /// el paciente lo completa desde su portal. Requiere la politica de INSERT
+  /// de la migracion 22.
+  Future<void> asignarTestComoTarea({
+    required int idPsicologo,
+    required int idPaciente,
+    required String instrumento,
+  });
+
+  /// Guarda el resultado de un instrumento aplicado en una cita.
+  ///
+  /// Escribe en `evaluacion_paciente` (migracion 21): una fila por cita.
+  Future<void> guardarEvaluacionTest(EvaluacionTest evaluacion);
+
+  /// Pide a la IA la sugerencia de una sesion a partir del test.
+  ///
+  /// La llamada va a la Edge Function `analisis-test`, que guarda la clave de
+  /// Gemini del lado del servidor y aplica el tope diario.
+  Future<AnalisisIa> analizarTestConIa({
+    required EvaluacionTest evaluacion,
+    required int idPsicologo,
+    required int maximo,
+    String? nota,
+  });
+
+  /// Analisis ya guardados de una cita, el mas reciente primero.
+  Future<List<AnalisisIa>> analisisDeCita(int idCita);
 }
 
 /// Resuelve que fuente de datos usa la app.
