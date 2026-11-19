@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:mindjora_clinica/psychologist_alerts_screen.dart';
+import 'package:mindjora_clinica/psychologist_clinical_record_screen.dart';
+import 'package:mindjora_clinica/psychologist_notifications_screen.dart';
+import 'package:mindjora_clinica/psychologist_practice_settings_screen.dart';
+import 'package:mindjora_clinica/psychologist_profile_screen.dart';
+import 'package:mindjora_clinica/psychologist_tests_screen.dart';
+import 'package:mindjora_clinica/repositories/psicologo_data_source.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-const _homeInk = Color(0xFF24313A);
-const _homeMuted = Color(0xFF5D6A72);
-const _homeBlue = Color(0xFF19364D);
-const _homePage = Color(0xFFF4F5F2);
-const _homeLine = Color(0xFFD3D8D1);
-const _homeGreen = Color(0xFF376756);
+import 'core/iniciales.dart';
+import 'core/videollamada.dart';
+import 'models/alerta.dart';
+import 'models/cita.dart';
+import 'models/perfil_psicologo.dart';
+import 'theme/portal_psicologo_theme.dart';
+import 'theme/tokens.dart';
+
 
 class PsychologistHomeScreen extends StatefulWidget {
   const PsychologistHomeScreen({super.key, this.onLogout});
@@ -13,597 +24,745 @@ class PsychologistHomeScreen extends StatefulWidget {
   final VoidCallback? onLogout;
 
   @override
-  State<PsychologistHomeScreen> createState() =>
-      _PsychologistHomeScreenState();
+  State<PsychologistHomeScreen> createState() => _PsychologistHomeScreenState();
 }
 
 class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
-  int _selectedDestination = 0;
   int _selectedDayOffset = 0;
 
-  static const _weekdays = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+  /// Pestaña visible del portal. Se construye de forma perezosa: una pestaña
+  /// solo se arma cuando se visita, así su pantalla no consulta la base antes
+  /// de tiempo (alertas y perfil cargan por su cuenta).
+  int _tab = 0;
+  final Set<int> _visitadas = <int>{0};
 
-  DateTime get _selectedDate =>
-      DateUtils.dateOnly(DateTime.now()).add(Duration(days: _selectedDayOffset));
+  // Estado de la carga. Antes estas pantallas tenian los datos escritos a mano
+  // en el codigo; ahora se piden a la capa de datos, y hace falta un estado
+  // para cuando todavia no llego, cuando fallo, o cuando no hay nada.
+  List<Cita> _citas = const <Cita>[];
+  List<Alerta> _alertas = const <Alerta>[];
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _homeInk,
-        ),
-      );
+  /// Encabezado de la pantalla. Antes lo traia escrito en el widget
+  /// ("Dra. Yani Casiani", "Reg. Nac. 8421"), asi que con otro psicologo
+  /// moria mostrando datos falsos. Ahora sale de la base.
+  PerfilPsicologo? _perfil;
+
+  bool _cargando = true;
+  String? _error;
+
+  /// Id de la cita cuyo estado se esta guardando, si hay una en curso.
+  int? _cambiandoCita;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
   }
 
-  void _showAppointmentDetails(_Appointment appointment) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                appointment.patient,
-                style: const TextStyle(
-                  color: _homeInk,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _DetailRow(
-                icon: Icons.schedule_rounded,
-                text: '${appointment.time} · 50 min',
-              ),
-              const SizedBox(height: 8),
-              _DetailRow(
-                icon: Icons.psychology_outlined,
-                text: appointment.sessionType,
-              ),
-              const SizedBox(height: 8),
-              const _DetailRow(
-                icon: Icons.lock_outline_rounded,
-                text:
-                    'Los detalles clínicos solo están disponibles para el '
-                    'profesional autenticado.',
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
-                label: const Text('Cerrar'),
-              ),
-            ],
+  void _cambiarTab(int indice) {
+    if (indice == _tab) return;
+    final veniaDeDatos = _tab == 2 || _tab == 3;
+    setState(() {
+      _tab = indice;
+      _visitadas.add(indice);
+    });
+    // Perfil y alertas escriben datos: al volver a Inicio los contadores y el
+    // nombre del encabezado pueden haber cambiado.
+    if (indice == 0 && veniaDeDatos) _cargar();
+  }
+
+  void _irAAgenda() => _cambiarTab(1);
+
+  void _irAAlertas() => _cambiarTab(2);
+
+  void _irAPerfil() => _cambiarTab(3);
+
+  void _openTestsInfo() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PsychologistTestsScreen()),
+    );
+  }
+
+  Future<void> _abrirVideollamada(Cita cita) async {
+    final uri = Uri.parse(enlaceVideollamada(cita.idPsicologo));
+    final abierto = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!abierto && mounted) {
+      _showNotice('No se pudo abrir la videollamada.');
+    }
+  }
+
+  Future<void> _cargar() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final fuente = PsicologoData.resolver();
+      final id = await fuente.idPsicologo();
+
+      // El encabezado va aparte: si el perfil falla, la agenda sigue siendo
+      // util. Un error aqui no debe vaciar la pantalla.
+      //
+      // Se atrapa cualquier excepcion, no solo `RepositoryException`: el
+      // encabezado es cosmetico y no tiene por que tumbar el panel.
+      PerfilPsicologo? perfil;
+      try {
+        perfil = await fuente.perfil(id);
+      } catch (_) {
+        perfil = null;
+      }
+
+      // El rango tiene que cubrir los 5 dias que ofrece la tira de fechas.
+      // Con 24 horas, la cita de manana no salia y la tira no podia filtrar.
+      final desde = DateTime.now();
+      final hasta = DateTime(
+        _today.year,
+        _today.month,
+        _today.day,
+      ).add(const Duration(days: 5));
+      final citas = await fuente.agenda(id, desde: desde, hasta: hasta);
+      final alertas = await fuente.alertas(id);
+      if (!mounted) return;
+      setState(() {
+        _perfil = perfil;
+        _citas = citas;
+        _alertas = alertas;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cargando = false;
+        _error = e is RepositoryException
+            ? e.message
+            : 'No se pudieron cargar los datos.';
+      });
+    }
+  }
+  static const _weekdayNames = [
+    'LUN',
+    'MAR',
+    'MIÉ',
+    'JUE',
+    'VIE',
+    'SÁB',
+    'DOM',
+  ];
+
+  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+
+  void _showNotice(String message) =>
+      mostrarAviso(context, message, color: AppColors.textPrimary);
+
+  /// Confirmar, completar o cancelar una cita.
+  ///
+  /// Cancelar pide confirmacion: es la unica transicion que no se deshace
+  /// desde la app. Despues de escribir se recarga la agenda para que el
+  /// estado mostrado sea el de la base y no el que se supuso.
+  Future<void> _cambiarEstadoCita(Cita cita, EstadoCita estado) async {
+    if (estado == EstadoCita.cancelada) {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (contexto) => AlertDialog(
+          title: const Text('Cancelar cita'),
+          content: Text(
+            '¿Cancelar la cita de ${cita.nombrePaciente ?? 'el paciente'} '
+            'a las ${_hora(cita.fechaHora)}?',
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(contexto, false),
+              child: const Text('Volver'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(contexto, true),
+              child: const Text('Cancelar cita'),
+            ),
+          ],
+        ),
+      );
+      if (confirmado != true || !mounted) return;
+    }
+
+    setState(() => _cambiandoCita = cita.id);
+    try {
+      await PsicologoData.resolver().cambiarEstadoCita(cita.id, estado);
+      if (!mounted) return;
+      _showNotice(switch (estado) {
+        EstadoCita.confirmada => 'Cita confirmada.',
+        EstadoCita.completada => 'Cita marcada como realizada.',
+        EstadoCita.cancelada => 'Cita cancelada.',
+        EstadoCita.pendiente => 'Cita marcada como pendiente.',
+      });
+      await _cargar();
+    } on RepositoryException catch (e) {
+      if (!mounted) return;
+      _showNotice(e.message);
+    } finally {
+      if (mounted) setState(() => _cambiandoCita = null);
+    }
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const PsychologistNotificationsScreen(),
+      ),
+    );
+  }
+
+  void _openFicha(Cita cita) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PsychologistClinicalRecordScreen(cita: cita),
+      ),
+    );
+  }
+
+  /// Primera cita del paciente en la agenda cargada.
+  ///
+  /// La ficha clinica es por cita y una alerta solo trae el id del paciente,
+  /// asi que se usa su cita mas antigua como referencia. Si no aparece en la
+  /// agenda no se inventa una ficha.
+  Cita? _citaDePaciente(int idPaciente) {
+    final propias = _citas.where((c) => c.idPaciente == idPaciente).toList()
+      ..sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+    return propias.isEmpty ? null : propias.first;
+  }
+
+  void _openPracticeSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PsychologistPracticeSettingsScreen(
+          // La pantalla de practica ofrece "Mi perfil", y desde ahi tambien
+          // se puede cerrar sesion: el cierre lo resuelve el navegador raiz.
+          onLogout: widget.onLogout,
         ),
       ),
     );
   }
 
-  void _handleProfileAction(_ProfileAction action) {
-    switch (action) {
-      case _ProfileAction.profile:
-        _showNotice(
-          'El perfil profesional estará disponible al iniciar sesión.',
-        );
-      case _ProfileAction.logout:
-        if (widget.onLogout != null) {
-          widget.onLogout!();
-        } else {
-          _showNotice('La autenticación aún no está conectada.');
-        }
-    }
+  Future<void> _openProfile() async {
+    _irAPerfil();
+  }
+
+  Future<void> _openAlerts() async {
+    _irAAlertas();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _homePage,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: _homePage,
-        surfaceTintColor: _homePage,
-        titleSpacing: 20,
-        title: const _BrandHeader(),
-        actions: [
-          IconButton(
-            tooltip: 'Notificaciones',
-            onPressed: () => _showNotice(
-              'No tienes notificaciones nuevas en esta demostración.',
-            ),
-            icon: Badge(
-              smallSize: 9,
-              backgroundColor: _homeBlue,
-              child: const Icon(Icons.notifications_none_rounded),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, right: 18),
-            child: PopupMenuButton<_ProfileAction>(
-              tooltip: 'Perfil de la doctora',
-              onSelected: _handleProfileAction,
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                  value: _ProfileAction.profile,
-                  child: ListTile(
-                    leading: Icon(Icons.person_outline_rounded),
-                    title: Text('Ver perfil'),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _ProfileAction.logout,
-                  child: ListTile(
-                    leading: Icon(Icons.logout_rounded),
-                    title: Text('Cerrar sesión'),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: _homeBlue,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Center(
-                  child: Text(
-                    'YC',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1040),
-                  child: _buildDestination(constraints.maxWidth),
-                ),
-              ),
-            );
-          },
+    return Theme(
+      data: portalTheme(context),
+      child: Scaffold(
+        backgroundColor: PortalColors.canvas,
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            for (var i = 0; i < 4; i++)
+              _visitadas.contains(i) ? _tabView(i) : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: _PortalNav(
+          selectedIndex: _tab,
+          onDestinationSelected: _cambiarTab,
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedDestination,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE7ECF0),
-        onDestinationSelected: (index) {
-          setState(() => _selectedDestination = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Agenda',
+    );
+  }
+
+  Widget _tabView(int indice) {
+    return switch (indice) {
+      0 => _buildInicioTab(),
+      1 => _buildAgendaTab(),
+      2 => const PsychologistAlertsScreen(embedded: true),
+      _ => PsychologistProfileScreen(
+          onLogout: widget.onLogout,
+          embedded: true,
+        ),
+    };
+  }
+
+  Widget _buildInicioTab() {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: _BrandMark(),
+                ),
+                const SizedBox(height: 14),
+                _buildProfileHeader(),
+                const SizedBox(height: 18),
+                _buildSummaryCards(),
+                const SizedBox(height: 22),
+                _SectionHeading(
+                  // El titulo y la etiqueta salian fijos y mentian: decian
+                  // 'INMEDIATA' y 'En 30 min' con la agenda vacia. Ahora
+                  // dependen de si hay una cita pendiente de verdad.
+                  title: _cargando
+                      ? 'PRÓXIMA CONSULTA'
+                      : (_proximaCita != null
+                          ? 'PRÓXIMA CONSULTA INMEDIATA'
+                          : 'SIN CONSULTAS PROGRAMADAS'),
+                  trailing: _proximaCita == null
+                      ? null
+                      : _Tag(
+                          label: _etiquetaCuentaAtras(_proximaCita!),
+                          foreground: PortalColors.forest,
+                          background: PortalColors.sage,
+                        ),
+                ),
+                const SizedBox(height: 10),
+                _buildNextAppointment(),
+                const SizedBox(height: 22),
+                _SectionHeading(
+                  title: 'Alertas Clínicas Recientes',
+                  // Decia '1 Activa' siempre, y contradecía el ALERTAS 0 de
+                  // arriba cuando no habia ninguna.
+                  trailing: _cargando || _alertasAbiertas == 0
+                      ? null
+                      : _Tag(
+                          label: _alertasAbiertas == 1
+                              ? '1 Activa'
+                              : '$_alertasAbiertas Activas',
+                          foreground: PortalColors.alertFg,
+                          background: PortalColors.claySoft,
+                        ),
+                  serif: true,
+                ),
+                const SizedBox(height: 10),
+                _buildRecentAlert(),
+                const SizedBox(height: 18),
+                _buildAvailabilityCard(),
+                const SizedBox(height: 18),
+                const _ConfidentialityNotice(),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.people_outline_rounded),
-            selectedIcon: Icon(Icons.people_rounded),
-            label: 'Pacientes',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAgendaTab() {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SectionHeading(
+                  title: _selectedDayOffset == 0
+                      ? 'Agenda de Hoy'
+                      : 'Agenda del ${_weekdayNames[(_today.weekday - 1 + _selectedDayOffset) % 7].toLowerCase()}',
+                  // El '3 pacientes restantes' estaba fijo en el codigo.
+                  // Sale de los datos.
+                  trailing: Text(
+                    _cargando ? '' : _textoPacientesAgenda,
+                    style: const TextStyle(color: PortalColors.inkSoft, fontSize: 13),
+                  ),
+                  serif: true,
+                ),
+                const SizedBox(height: 12),
+                _buildDateSelector(),
+                const SizedBox(height: 14),
+                _buildAgenda(),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.notification_important_outlined),
-            selectedIcon: Icon(Icons.notification_important_rounded),
-            label: 'Alertas',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader() {
+    final perfil = _perfil;
+
+    // El encabezado se construye con lo que hay, no con lo que se supone. Sin
+    // perfil muestra un marcador, nunca un nombre de relleno.
+    final nombre = perfil?.nombre;
+    final descripcion = perfil?.descripcion ?? '';
+    final iniciales = nombre == null || nombre.isEmpty ? '--' : _iniciales(nombre);
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [PortalColors.forest, PortalColors.forestDeep],
+        ),
+        borderRadius: BorderRadius.circular(PortalShape.hero),
+        boxShadow: PortalShadows.hero,
+      ),
+      child: Stack(
+        children: [
+          // Los anillos decorativos dan profundidad sin tapar informacion.
+          const Positioned(
+            top: -90,
+            right: -70,
+            child: _Ring(size: 220, opacity: .10),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.tune_rounded),
-            selectedIcon: Icon(Icons.tune_rounded),
-            label: 'Ajustes',
+          const Positioned(
+            bottom: -80,
+            right: 70,
+            child: _Ring(size: 150, opacity: .08),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 12, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Tooltip(
+                      message: 'Mi perfil',
+                      child: InkWell(
+                        key: const Key('openProfileButton'),
+                        onTap: _openProfile,
+                        customBorder: const CircleBorder(),
+                        child: _Avatar(
+                          initials: iniciales,
+                          background: PortalColors.cream,
+                          size: 58,
+                          fotoUrl: perfil?.fotoUrl,
+                          borderColor: Colors.white24,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            nombre ?? 'Cargando perfil...',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: PortalColors.cream,
+                              fontSize: 21,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: 'serif',
+                            ),
+                          ),
+                          if (descripcion.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              descripcion,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: PortalColors.cream.withValues(alpha: .72),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<_ProfileAction>(
+                      tooltip: 'Perfil profesional',
+                      iconColor: PortalColors.cream,
+                      onSelected: (action) {
+                        if (action == _ProfileAction.logout) {
+                          widget.onLogout?.call();
+                        } else {
+                          _openProfile();
+                        }
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: _ProfileAction.profile,
+                          child: ListTile(
+                            leading: Icon(Icons.person_outline_rounded),
+                            title: Text('Mi perfil'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _ProfileAction.logout,
+                          child: ListTile(
+                            leading: Icon(Icons.logout_rounded),
+                            title: Text('Cerrar sesión'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(
+                          Icons.more_vert_rounded,
+                          color: PortalColors.cream,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HeroAction(
+                        key: const Key('openNotificationsButton'),
+                        icon: Icons.notifications_none_rounded,
+                        label: 'Notificaciones',
+                        badge: _alertasAbiertas,
+                        onTap: _openNotifications,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HeroAction(
+                        key: const Key('refreshAgendaButton'),
+                        icon: Icons.sync_rounded,
+                        label: 'Actualizar',
+                        onTap: _cargar,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDestination(double availableWidth) {
-    switch (_selectedDestination) {
-      case 1:
-        return _buildSimpleDestination(
-          title: 'Pacientes',
-          subtitle: 'Tu directorio clínico',
-          icon: Icons.people_outline_rounded,
-          message:
-              'La información de pacientes aparecerá cuando conectes tu '
-              'cuenta profesional.',
-        );
-      case 2:
-        return _buildSimpleDestination(
-          title: 'Alertas clínicas',
-          subtitle: 'Seguimientos que requieren atención',
-          icon: Icons.notification_important_outlined,
-          message:
-              'Las alertas reales se mostrarán en un entorno autenticado y '
-              'protegido.',
-        );
-      case 3:
-        return _buildSimpleDestination(
-          title: 'Ajustes',
-          subtitle: 'Preferencias de tu consultorio',
-          icon: Icons.tune_rounded,
-          message:
-              'Las preferencias del perfil estarán disponibles al conectar '
-              'el servicio de identidad.',
-        );
-      default:
-        return _buildAgenda(availableWidth);
-    }
-  }
 
-  Widget _buildAgenda(double availableWidth) {
-    final isWide = availableWidth >= 760;
-    final appointments = _selectedDayOffset == 0
-        ? const [
-            _Appointment(
-              time: '09:00',
-              patient: 'María López',
-              sessionType: 'Seguimiento terapéutico',
-              status: _AppointmentStatus.completed,
-            ),
-            _Appointment(
-              time: '13:30',
-              patient: 'Laura Méndez',
-              sessionType: 'Consulta individual',
-              status: _AppointmentStatus.upcoming,
-            ),
-            _Appointment(
-              time: '16:00',
-              patient: 'Andrés Ruiz',
-              sessionType: 'Sesión de seguimiento',
-              status: _AppointmentStatus.upcoming,
-            ),
-          ]
-        : const [
-            _Appointment(
-              time: '10:30',
-              patient: 'Cita disponible',
-              sessionType: 'Horario reservado en agenda',
-              status: _AppointmentStatus.upcoming,
-            ),
-          ];
-    final upcomingAppointments = appointments
-        .where((appointment) => appointment.status == _AppointmentStatus.upcoming)
-        .toList(growable: false);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildDateSelector() {
+    return Row(
       children: [
-        const _DemoNotice(),
-        const SizedBox(height: 12),
-        _buildProfessionalProfile(),
-        const SizedBox(height: 14),
-        _buildDateSelector(),
-        const SizedBox(height: 12),
-        _buildSummaryCards(isWide),
-        const SizedBox(height: 22),
-        _SectionHeading(
-          title: 'Próxima consulta',
-          trailing: _QuietBadge(
-            label: upcomingAppointments.isEmpty
-                ? 'Agenda del día'
-                : 'Siguiente horario',
-            color: _homeBlue,
+        for (var offset = 0; offset < 5; offset++) ...[
+          if (offset > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _DateCard(
+              // La clave permite que un test toque "el dia de manana" sin
+              // adivinar el nombre del dia de la semana, que cambia segun
+              // el reloj.
+              key: Key('dia-$offset'),
+              date: _today.add(Duration(days: offset)),
+              dayLabel: _weekdayNames[(_today.weekday - 1 + offset) % 7],
+              selected: offset == _selectedDayOffset,
+              onTap: () => setState(() => _selectedDayOffset = offset),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        if (upcomingAppointments.isNotEmpty)
-          _buildNextAppointmentCard(upcomingAppointments.first),
-        const SizedBox(height: 22),
-        _SectionHeading(
-          title: _selectedDayOffset == 0
-              ? 'Agenda de hoy'
-              : 'Agenda del ${_weekdays[_selectedDate.weekday - 1].toLowerCase()}',
-          trailing: Text(
-            '${appointments.length} citas',
-            style: const TextStyle(color: _homeMuted, fontSize: 13),
-          ),
-        ),
-        const SizedBox(height: 10),
-        for (final appointment in appointments) ...[
-          _AppointmentTile(
-            appointment: appointment,
-            onTap: () => _showAppointmentDetails(appointment),
-          ),
-          const SizedBox(height: 8),
         ],
-        const SizedBox(height: 14),
-        _buildRecentAlert(),
-        const SizedBox(height: 12),
-        _buildAvailabilityCard(),
-        const SizedBox(height: 12),
-        const _ConfidentialityNotice(),
       ],
     );
   }
 
-  Widget _buildProfessionalProfile() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _homeLine)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8ECE8),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.person_outline_rounded,
-              color: _homeBlue,
-              size: 31,
-            ),
+  Widget _buildSummaryCards() {
+    final citasHoy = _citas.where((c) => c.estado.ocupaSlot).length;
+    final alertasAbiertas = _alertas.where((a) => a.abierta).length;
+    return Row(
+      children: [
+        Expanded(
+          child: _SummaryCard(
+            key: const Key('summaryCitas'),
+            icon: Icons.calendar_month_outlined,
+            label: 'CITAS',
+            value: _cargando ? '--' : '$citasHoy',
+            subtitle: 'Próximos días',
+            color: PortalColors.forest,
+            background: PortalColors.sage,
+            onTap: _irAAgenda,
           ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  children: [
-                    Text(
-                      'Dra. Yani Casiani',
-                      style: TextStyle(
-                        color: _homeInk,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'serif',
-                      ),
-                    ),
-                    Icon(
-                      Icons.verified_rounded,
-                      color: _homeGreen,
-                      size: 17,
-                    ),
-                  ],
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Psicología clínica · Enfoque TCC',
-                  style: TextStyle(color: _homeMuted, fontSize: 13),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SummaryCard(
+            key: const Key('summaryAlertas'),
+            icon: Icons.warning_amber_rounded,
+            label: 'ALERTAS',
+            value: _cargando ? '--' : '$alertasAbiertas',
+            subtitle: 'Por revisar',
+            color: PortalColors.alertFg,
+            background: PortalColors.claySoft,
+            onTap: _openAlerts,
           ),
-          IconButton(
-            key: const Key('refreshAgendaButton'),
-            tooltip: 'Actualizar agenda',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'La sincronización estará disponible al conectar la agenda.',
-                ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            ),
-            icon: const Icon(Icons.sync_rounded, color: _homeBlue),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SummaryCard(
+            key: const Key('summaryTests'),
+            icon: Icons.task_alt_rounded,
+            label: 'TESTS',
+            value: '5',
+            subtitle: 'Instrumentos',
+            color: PortalColors.ink,
+            background: PortalColors.sand,
+            onTap: _openTestsInfo,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _buildDateSelector() {
-    final today = DateUtils.dateOnly(DateTime.now());
-    return SizedBox(
-      height: 78,
-      child: Row(
-        children: [
-          for (var offset = 0; offset < 5; offset++) ...[
-            if (offset > 0) const SizedBox(width: 8),
+  /// Cita que se muestra destacada: la proxima que sigue disponible.
+  Cita? get _proximaCita {
+    final hoy = DateTime.now();
+    final candidatas = _citas
+        .where((c) => c.estado.ocupaSlot && !c.fechaHora.isBefore(hoy))
+        .toList()
+      ..sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+    return candidatas.isEmpty ? null : candidatas.first;
+  }
+
+  Widget _buildNextAppointment() {
+    if (_cargando) {
+      return const _AgendaEstado(mensaje: 'Cargando proxima consulta...');
+    }
+
+    final cita = _proximaCita;
+    if (cita == null) {
+      return _SurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.event_busy_outlined,
+              color: PortalColors.inkSoft,
+              size: 20,
+            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: _DateCard(
-                date: today.add(Duration(days: offset)),
-                dayLabel: _weekdays[today.add(Duration(days: offset)).weekday -
-                    1],
-                selected: offset == _selectedDayOffset,
-                onTap: () => setState(() => _selectedDayOffset = offset),
+              child: Text(
+                _error != null
+                    ? 'No se pudo consultar la agenda.'
+                    : 'No tienes consultas pendientes.',
+                style: const TextStyle(
+                  color: PortalColors.inkSoft,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryCards(bool isWide) {
-    final cards = [
-      _SummaryCard(
-        icon: Icons.event_available_outlined,
-        label: 'Citas',
-        value: _selectedDayOffset == 0 ? '3' : '1',
-        supportingText: 'Programadas hoy',
-        color: _homeBlue,
-      ),
-      const _SummaryCard(
-        icon: Icons.warning_amber_rounded,
-        label: 'Alertas',
-        value: '1',
-        supportingText: 'Pendiente de revisar',
-        color: Color(0xFF8C5A4A),
-      ),
-      const _SummaryCard(
-        icon: Icons.task_alt_rounded,
-        label: 'Seguimiento',
-        value: '100%',
-        supportingText: 'Registros al día',
-        color: _homeGreen,
-      ),
-    ];
-
-    if (isWide) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var index = 0; index < cards.length; index++) ...[
-            if (index > 0) const SizedBox(width: 12),
-            Expanded(child: cards[index]),
-          ],
-        ],
+        ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 16) / 3;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final card in cards)
-              SizedBox(width: cardWidth, child: card),
-          ],
-        );
-      },
-    );
-  }
 
-  Widget _buildNextAppointmentCard(_Appointment appointment) {
-    return _SurfaceCard(
-      padding: const EdgeInsets.all(14),
+    final nombre = cita.nombrePaciente ?? 'Paciente';
+    final hora = _hora(cita.fechaHora);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PortalColors.surface,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+        boxShadow: PortalShadows.card,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // La hora como sello: es lo primero que busca el profesional.
               Container(
-                width: 50,
-                height: 50,
+                width: 74,
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8ECE8),
-                  borderRadius: BorderRadius.circular(6),
+                  color: PortalColors.forest,
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(
-                  Icons.person_outline_rounded,
-                  color: _homeBlue,
-                  size: 28,
+                child: Column(
+                  children: [
+                    Text(
+                      hora,
+                      style: const TextStyle(
+                        color: PortalColors.cream,
+                        fontSize: 18,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'serif',
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'HRS',
+                      style: TextStyle(
+                        color: PortalColors.cream.withValues(alpha: .65),
+                        fontSize: 9,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      appointment.patient,
+                      nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: _homeInk,
-                        fontSize: 17,
+                        color: PortalColors.ink,
+                        fontSize: 19,
+                        height: 1.2,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'serif',
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      appointment.sessionType,
-                      style: const TextStyle(color: _homeMuted, fontSize: 13),
+                    const SizedBox(height: 6),
+                    // Wrap y no Row: en pantallas angostas el motivo y la
+                    // modalidad no caben en una linea.
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          cita.motivoConsulta ?? 'Consulta',
+                          style: const TextStyle(
+                            color: PortalColors.inkSoft,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const _Dot(),
+                        Text(
+                          cita.modalidad.etiqueta,
+                          style: const TextStyle(
+                            color: PortalColors.forest,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 14,
-            runSpacing: 8,
-            children: [
-              _InlineInfo(
-                icon: Icons.schedule_rounded,
-                text: '${appointment.time} · 50 min',
-              ),
-              const _InlineInfo(
-                icon: Icons.lock_outline_rounded,
-                text: 'Sesión confidencial',
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF0EC),
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: _homeLine),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline_rounded, color: _homeBlue, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'La información de la sesión se mostrará de forma segura '
-                    'cuando se autentique tu cuenta.',
-                    style: TextStyle(
-                      color: _homeMuted,
-                      fontSize: 12,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 46,
-            child: FilledButton.icon(
-              key: const Key('joinConsultationButton'),
-              onPressed: () => _showNotice(
-                'La sala virtual estará disponible al conectar el servicio de citas.',
-              ),
-              icon: const Icon(Icons.videocam_outlined, size: 20),
-              label: const Text('Ingresar a Sala Virtual'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _homeBlue,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              onPressed: () => _showAppointmentDetails(appointment),
-              icon: const Icon(Icons.assignment_outlined, size: 19),
-              label: const Text('Ficha rápida'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _homeInk,
-                side: const BorderSide(color: _homeLine),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                ),
+          const SizedBox(height: 15),
+          FilledButton.icon(
+            key: const Key('quickRecordButton'),
+            onPressed: () => _openFicha(cita),
+            icon: const Icon(Icons.description_outlined, size: 18),
+            label: const Text('Ficha Rápida'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
           ),
@@ -612,294 +771,530 @@ class _PsychologistHomeScreenState extends State<PsychologistHomeScreen> {
     );
   }
 
-  Widget _buildRecentAlert() {
-    return _SurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _SectionHeading(
-            title: 'Alertas clínicas recientes',
-            trailing: _QuietBadge(
-              label: '1 activa',
-              color: Color(0xFF8C5A4A),
-            ),
+
+  /// Citas que caen en el dia que esta seleccionado en la tira de fechas.
+///
+/// Antes la tira de fechas no filtraba nada: se tocaba "manana" y salia la
+/// misma lista de siempre, incluida la cita de hoy. El titulo decia "Agenda
+/// de Hoy" mientras la lista mezclaba varios dias.
+///
+/// La comparacion es por fecha local, no por instante: dos citas del mismo dia
+/// son del mismo dia aunque esten a distinta hora.
+List<Cita> get _citasDelDiaSeleccionado {
+    final dia = DateTime(
+      _today.year,
+      _today.month,
+      _today.day,
+    ).add(Duration(days: _selectedDayOffset));
+
+    return _citas
+        .where((c) {
+          final f = c.fechaHora.toLocal();
+          return f.year == dia.year && f.month == dia.month && f.day == dia.day;
+        })
+        .toList()
+      ..sort((a, b) => a.fechaHora.compareTo(b.fechaHora));
+  }
+
+  Widget _buildAgenda() {
+    if (_cargando) {
+      return const _AgendaEstado(mensaje: 'Cargando agenda...');
+    }
+    if (_error != null) {
+      return _AgendaEstado(
+        mensaje: _error!,
+        esError: true,
+        onReintentar: _cargar,
+      );
+    }
+    final citasDelDia = _citasDelDiaSeleccionado;
+    if (_citas.isEmpty) {
+      return const _AgendaEstado(mensaje: 'No tienes citas este día.');
+    }
+    if (citasDelDia.isEmpty) {
+      return const _AgendaEstado(mensaje: 'No tienes citas este día.');
+    }
+
+    return Column(
+      key: const Key('agendaLista'),
+      children: [
+        for (final cita in citasDelDia) ...[
+          _AgendaTile(
+            key: ValueKey('cita-${cita.id}'),
+            time: _hora(cita.fechaHora),
+            initials: _iniciales(cita.nombrePaciente),
+            patient: cita.nombrePaciente ?? 'Paciente',
+            description: cita.motivoConsulta ?? cita.modalidad.etiqueta,
+            tag: _etiquetaAgenda(cita),
+            tagColor: cita.estado.ocupaSlot ? PortalColors.forest : PortalColors.inkSoft,
+            completed: cita.estado == EstadoCita.completada,
+            highlighted:
+                cita.estado == EstadoCita.confirmada && cita.esFutura(),
+            statusText: _textoEstado(cita),
+            statusIcon: _iconoEstado(cita),
+            statusColor: cita.estado == EstadoCita.cancelada ? PortalColors.alertFg : PortalColors.forest,
+            ocupada: _cambiandoCita == cita.id,
+            onConfirmar: cita.estado == EstadoCita.pendiente
+                ? () => _cambiarEstadoCita(cita, EstadoCita.confirmada)
+                : null,
+            onCompletar: cita.estado == EstadoCita.confirmada
+                ? () => _cambiarEstadoCita(cita, EstadoCita.completada)
+                : null,
+            onCancelar: cita.estado.ocupaSlot
+                ? () => _cambiarEstadoCita(cita, EstadoCita.cancelada)
+                : null,
+            onVerFicha: cita.estado == EstadoCita.completada
+                ? () => _openFicha(cita)
+                : null,
+            onUnirse: cita.modalidad != TipoModalidad.presencial &&
+                    cita.estado.ocupaSlot
+                ? () => _abrirVideollamada(cita)
+                : null,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+
+  /// Texto de estado que aparece bajo la cita.
+  String _textoEstado(Cita cita) => switch (cita.estado) {
+        // Todavia no existe la ficha clinica (RF11): no se puede afirmar que
+        // haya notas guardadas.
+        EstadoCita.completada => 'Realizada',
+        EstadoCita.cancelada => 'Cita cancelada',
+        EstadoCita.confirmada =>
+          '${cita.modalidad.etiqueta} · Listo para iniciar',
+        EstadoCita.pendiente => cita.modalidad.etiqueta,
+      };
+
+  /// Icono del estado. Se distinguen confirmada de pendiente a simple vista.
+  IconData _iconoEstado(Cita cita) => switch (cita.estado) {
+        EstadoCita.completada => Icons.check_rounded,
+        EstadoCita.cancelada => Icons.close_rounded,
+        EstadoCita.confirmada => Icons.radio_button_checked_rounded,
+        EstadoCita.pendiente => Icons.hourglass_bottom_rounded,
+      };
+
+  /// Pacientes distintos que aparecen en la agenda del dia.
+  ///
+  /// Cuenta personas, no citas: un paciente con tres citas es uno. Y el
+  /// singular se resuelve aqui para que no queden '1 paciente' y
+  /// '3 paciente' pululando por ahi.
+  int get _pacientesEnAgenda =>
+      _citas.map((c) => c.idPaciente).toSet().length;
+
+  String get _textoPacientesAgenda {
+    final n = _pacientesEnAgenda;
+    if (n == 0) return 'Sin pacientes';
+    return n == 1 ? '1 paciente' : '$n pacientes';
+  }
+
+  int get _alertasAbiertas => _alertas.where((a) => a.abierta).length;
+
+  /// Cuanto falta para una cita, en palabras.
+  ///
+  /// Antes decia 'En 30 min' fijo, con o sin cita. Si la cita ya paso, no se
+  /// muestra el conde atras, porque un '-15 min' en la pantalla de una
+  /// consulta pendiente confunde.
+  String _etiquetaCuentaAtras(Cita cita) {
+    final minutos = cita.fechaHora.difference(DateTime.now()).inMinutes;
+    if (minutos <= 0) {
+      final ya = cita.fechaHora;
+      return 'Hoy ${_hora(ya)}';
+    }
+    if (minutos < 60) return 'En $minutos min';
+
+    final horas = (minutos / 60).floor();
+    if (horas < 24) return 'En $horas h';
+
+    final dias = (minutos / 1440).floor();
+    return dias == 1 ? 'Mañana' : 'En $dias días';
+  }
+
+  /// `HH:MM` en hora local. La base entrega UTC; sin convertir, una cita de
+  /// las 15:00 UTC se veria a las 15:00 aunque sean las 10:00 del usuario.
+  String _hora(DateTime momento) =>
+      '${momento.hour.toString().padLeft(2, '0')}:'
+      '${momento.minute.toString().padLeft(2, '0')}';
+
+  /// Primeras iniciales del nombre. Si no hay nombre, un guion.
+  String _iniciales(String? nombre) => iniciales(nombre);
+
+  /// Texto de la etiqueta segun el estado. `COMPLETADA` se muestra como
+  /// "Realizada" porque es el termino que usa el resto de la app.
+  String _etiquetaAgenda(Cita cita) {
+    return switch (cita.estado) {
+      EstadoCita.completada => 'Realizada',
+      EstadoCita.confirmada => 'Confirmada',
+      EstadoCita.cancelada => 'Cancelada',
+      EstadoCita.pendiente => 'Por confirmar',
+    };
+  }
+
+  /// Alerta mas grave y reciente que sigue abierta.
+  Alerta? get _alertaPrincipal {
+    if (_alertas.isEmpty) return null;
+    final ordenadas = List<Alerta>.of(_alertas)
+      ..sort((a, b) {
+        final porGravedad = b.severidad.indice.compareTo(a.severidad.indice);
+        if (porGravedad != 0) return porGravedad;
+        return b.fechaAlerta.compareTo(a.fechaAlerta);
+      });
+    return ordenadas.first;
+  }
+
+  Widget _buildRecentAlert() {
+    if (_cargando) {
+      return const _AgendaEstado(mensaje: 'Cargando alertas...');
+    }
+
+    final alerta = _alertaPrincipal;
+    if (alerta == null) {
+      return const _SurfaceCard(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Row(
+          children: [
+            Icon(Icons.verified_outlined, color: PortalColors.forest, size: 20),
+            SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Sin alertas abiertas.',
+                style: TextStyle(
+                  color: PortalColors.inkSoft,
+                  fontSize: 14,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final nombre = alerta.nombrePaciente ?? 'Paciente';
+    final horas = DateTime.now().difference(alerta.fechaAlerta).inHours;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: PortalColors.claySoft,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+      ),
+      child: Column(
+        children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 38,
                 height: 38,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1EFEB),
-                  borderRadius: BorderRadius.circular(5),
+                  color: Colors.white.withValues(alpha: .7),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
-                  Icons.notifications_active_outlined,
-                  color: Color(0xFF8C5A4A),
+                  Icons.warning_amber_rounded,
+                  color: PortalColors.alertFg,
                   size: 20,
                 ),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
+              const SizedBox(width: 11),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Seguimiento requiere revisión',
-                      style: TextStyle(
-                        color: _homeInk,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                      nombre,
+                      style: const TextStyle(
+                        color: PortalColors.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      'Hay una nota clínica pendiente de revisar. '
-                      'Consulta el expediente en un entorno autenticado.',
-                      style: TextStyle(
-                        color: _homeMuted,
+                      horas <= 1 ? 'Hace menos de una hora' : 'Hace $horas horas',
+                      style: const TextStyle(
+                        color: PortalColors.inkSoft,
                         fontSize: 12,
-                        height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 42,
-            child: OutlinedButton.icon(
-              onPressed: () => setState(() => _selectedDestination = 2),
-              icon: const Icon(Icons.fact_check_outlined, size: 18),
-              label: const Text('Revisar alertas'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _homeBlue,
-                side: const BorderSide(color: _homeLine),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: PortalColors.alertFg,
+                  borderRadius: BorderRadius.circular(PortalShape.chip),
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAvailabilityCard() {
-    return _SurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          const Icon(Icons.event_note_outlined, color: _homeBlue, size: 23),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Gestión de turnos',
-                  style: TextStyle(
-                    color: _homeInk,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                child: Text(
+                  alerta.severidad.etiqueta,
+                  style: const TextStyle(
+                    color: PortalColors.cream,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 3),
-                Text(
-                  'Ajusta tu disponibilidad semanal',
-                  style: TextStyle(color: _homeMuted, fontSize: 12),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              alerta.motivoClaro,
+              style: const TextStyle(
+                color: PortalColors.inkSoft,
+                fontSize: 13,
+                height: 1.45,
+              ),
             ),
           ),
-          OutlinedButton(
-            onPressed: () => _showNotice(
-              'La disponibilidad se podrá administrar al conectar la agenda.',
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _homeBlue,
-              side: const BorderSide(color: _homeLine),
-            ),
-            child: const Text('Administrar'),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('openAlertRecordButton'),
+                  onPressed: () {
+                    final cita = _citaDePaciente(alerta.idPaciente);
+                    if (cita == null) {
+                      _showNotice(
+                        'Ese paciente no tiene citas en tu agenda, así que no hay ficha que abrir.',
+                      );
+                      return;
+                    }
+                    _openFicha(cita);
+                  },
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: const Text('Ver ficha'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PortalColors.forest,
+                    side: BorderSide(
+                      color: PortalColors.forest.withValues(alpha: .3),
+                    ),
+                    minimumSize: const Size(0, 44),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('openAlertsDashboardButton'),
+                  onPressed: _openAlerts,
+                  icon: const Icon(Icons.analytics_outlined, size: 16),
+                  label: const Text('Ver analisis de riesgo'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PortalColors.alertFg,
+                    minimumSize: const Size(0, 44),
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSimpleDestination({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required String message,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _DemoNotice(),
-        const SizedBox(height: 20),
-        Text(
-          title,
-          style: const TextStyle(
-            color: _homeInk,
-            fontFamily: 'serif',
-            fontSize: 27,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(subtitle, style: const TextStyle(color: _homeMuted, fontSize: 14)),
-        const SizedBox(height: 16),
-        _SurfaceCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              Icon(icon, size: 42, color: _homeBlue),
-              const SizedBox(height: 12),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _homeMuted,
-                  fontSize: 14,
-                  height: 1.5,
+
+  Widget _buildAvailabilityCard() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final details = Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: PortalColors.sage,
+                border: Border.all(color: PortalColors.line),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: const Icon(
+                Icons.edit_calendar_outlined,
+                color: PortalColors.forest,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: InkWell(
+                onTap: _openPracticeSettings,
+                borderRadius: BorderRadius.circular(5),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Gestión de Turnos',
+                        style: TextStyle(
+                          color: PortalColors.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'serif',
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Cambia tus horarios de atención',
+                        style: TextStyle(color: PortalColors.inkSoft, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              if (_selectedDestination != 0) ...[
-                const SizedBox(height: 18),
-                OutlinedButton.icon(
-                  onPressed: () => setState(() => _selectedDestination = 0),
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: const Text('Volver a la agenda'),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+        return _SurfaceCard(
+          padding: const EdgeInsets.all(14),
+          child: details,
+        );
+      },
     );
   }
 }
 
 enum _ProfileAction { profile, logout }
 
-enum _AppointmentStatus { completed, upcoming }
-
-class _Appointment {
-  const _Appointment({
-    required this.time,
-    required this.patient,
-    required this.sessionType,
-    required this.status,
+/// Estado de la agenda: cargando, vacio, error.
+///
+/// Existe porque una pantalla clinica no puede quedar en blanco si la red
+/// falla: el profesional tiene que saber si no tiene citas o si la pantalla
+/// esta rota. Son dos cosas distintas y no se pueden mostrar igual.
+class _AgendaEstado extends StatelessWidget {
+  const _AgendaEstado({
+    required this.mensaje,
+    this.esError = false,
+    this.onReintentar,
   });
 
-  final String time;
-  final String patient;
-  final String sessionType;
-  final _AppointmentStatus status;
-}
-
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
+  final String mensaje;
+  final bool esError;
+  final VoidCallback? onReintentar;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: _homeGreen,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Center(
-            child: Text(
-              'M',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 23,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'serif',
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  Text(
-                    'MINDJORA',
-                    style: TextStyle(
-                      color: _homeGreen,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                  _QuietBadge(label: 'PORTAL CLÍNICO', color: _homeGreen),
-                ],
-              ),
-              Text(
-                'Agenda de Consulta',
-                style: TextStyle(
-                  color: _homeInk,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'serif',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DemoNotice extends StatelessWidget {
-  const _DemoNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('demoDataNotice'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF0EC),
-        border: Border.all(color: _homeLine),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: const Row(
+    return _SurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, color: _homeBlue, size: 16),
-          SizedBox(width: 8),
+          Icon(
+            esError ? Icons.cloud_off_outlined : Icons.event_available_outlined,
+            color: esError ? PortalColors.alertFg : PortalColors.inkSoft,
+            size: 20,
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Vista de demostración · La agenda clínica no está conectada.',
-              style: TextStyle(color: _homeMuted, fontSize: 12, height: 1.4),
+              mensaje,
+              style: const TextStyle(color: PortalColors.inkSoft, fontSize: 14, height: 1.4),
             ),
           ),
+          if (onReintentar != null)
+            TextButton(
+              onPressed: onReintentar,
+              child: const Text('Reintentar'),
+            ),
         ],
       ),
     );
   }
 }
 
+class _SurfaceCard extends StatelessWidget {
+  const _SurfaceCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: PortalColors.surface,
+        borderRadius: BorderRadius.circular(PortalShape.card),
+        boxShadow: PortalShadows.card,
+      ),
+      child: child,
+    );
+  }
+}
+
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({
+    required this.initials,
+    required this.background,
+    this.size = 44,
+    this.fotoUrl,
+    this.borderColor = PortalColors.line,
+  });
+
+  final String initials;
+  final Color background;
+  final double size;
+
+  /// Foto de perfil. Si falta o no carga, se muestran las iniciales.
+  final String? fotoUrl;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = fotoUrl;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(color: borderColor, width: 1.5),
+        shape: BoxShape.circle,
+      ),
+      child: url == null
+          ? _iniciales()
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => _iniciales(),
+              ),
+            ),
+    );
+  }
+
+  Widget _iniciales() {
+    return Text(
+      initials,
+      style: TextStyle(
+        color: PortalColors.forest,
+        fontSize: size * .27,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
+
 class _DateCard extends StatelessWidget {
   const _DateCard({
+    super.key,
     required this.date,
     required this.dayLabel,
     required this.selected,
@@ -913,18 +1308,23 @@ class _DateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.white : _homeInk;
-    return Material(
-      color: selected ? _homeBlue : Colors.white,
-      borderRadius: BorderRadius.circular(5),
+    final foreground =
+        selected ? PortalColors.cream.withValues(alpha: .8) : PortalColors.inkSoft;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$dayLabel ${date.day}',
       child: InkWell(
         key: Key('day-${date.day}'),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
         child: Container(
+          height: 72,
+          padding: EdgeInsets.zero,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: selected ? _homeBlue : _homeLine),
+            color: selected ? PortalColors.forest : PortalColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: selected ? PortalShadows.card : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -932,36 +1332,48 @@ class _DateCard extends StatelessWidget {
               Text(
                 dayLabel,
                 style: TextStyle(
-                  color: color.withValues(alpha: 0.85),
                   fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .6,
+                  color: foreground,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 '${date.day}',
                 style: TextStyle(
-                  color: color,
-                  fontSize: 18,
+                  fontSize: 19,
+                  height: 1,
+                  fontFamily: 'serif',
                   fontWeight: FontWeight.w700,
+                  color: selected ? PortalColors.cream : PortalColors.ink,
                 ),
               ),
-              const SizedBox(height: 2),
-              if (date == DateUtils.dateOnly(DateTime.now()))
-                Text(
-                  'HOY',
-                  style: TextStyle(
-                    color: color.withValues(alpha: 0.8),
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
+              const SizedBox(height: 3),
+              if (selected)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: PortalColors.cream.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(PortalShape.chip),
+                  ),
+                  child: const Text(
+                    'HOY',
+                    style: TextStyle(
+                      color: PortalColors.cream,
+                      fontSize: 8,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .5,
+                    ),
                   ),
                 )
               else
-                Icon(
-                  Icons.circle,
-                  size: 5,
-                  color: color.withValues(alpha: 0.35),
-                ),
+                const Icon(Icons.circle, size: 4, color: PortalColors.line),
             ],
           ),
         ),
@@ -970,267 +1382,441 @@ class _DateCard extends StatelessWidget {
   }
 }
 
+
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
-    required this.supportingText,
+    required this.subtitle,
     required this.color,
+    required this.background,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final String supportingText;
+  final String subtitle;
   final Color color;
+  final Color background;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return _SurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    final contenido = Container(
+      constraints: const BoxConstraints(minHeight: 112),
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: color, size: 16),
+              Icon(icon, color: color, size: 15),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _homeMuted, fontSize: 11),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
                 ),
               ),
+              if (onTap != null) ...[
+                const Spacer(),
+                Icon(
+                  Icons.north_east_rounded,
+                  size: 13,
+                  color: color.withValues(alpha: .55),
+                ),
+              ],
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(
+              color: PortalColors.ink,
+              fontSize: 27,
+              height: 1,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'serif',
+            ),
           ),
           const SizedBox(height: 5),
           Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            supportingText,
-            maxLines: 2,
+            subtitle,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _homeMuted, fontSize: 10, height: 1.3),
+            style: const TextStyle(
+              color: PortalColors.inkSoft,
+              fontSize: 11.5,
+            ),
           ),
         ],
       ),
     );
-  }
-}
 
-class _AppointmentTile extends StatelessWidget {
-  const _AppointmentTile({
-    required this.appointment,
-    required this.onTap,
-  });
+    if (onTap == null) return contenido;
 
-  final _Appointment appointment;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final completed = appointment.status == _AppointmentStatus.completed;
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(5),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: _homeLine),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 54,
-                child: Text(
-                  appointment.time,
-                  style: const TextStyle(
-                    color: _homeBlue,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0F1EE),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: _homeBlue,
-                  size: 21,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      appointment.patient,
-                      style: const TextStyle(
-                        color: _homeInk,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'serif',
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      appointment.sessionType,
-                      style: const TextStyle(color: _homeMuted, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              _QuietBadge(
-                label: completed ? 'Completada' : 'Agendada',
-                color: completed ? _homeGreen : _homeBlue,
-              ),
-            ],
-          ),
-        ),
+        borderRadius: BorderRadius.circular(20),
+        child: contenido,
       ),
     );
   }
 }
 
+
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, this.trailing});
+  const _SectionHeading({
+    required this.title,
+    this.trailing,
+    this.serif = false,
+  });
 
   final String title;
   final Widget? trailing;
+  final bool serif;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
+        if (!serif) ...[
+          Container(
+            width: 16,
+            height: 3,
+            decoration: BoxDecoration(
+              color: PortalColors.clay,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: _homeInk,
-              fontFamily: 'serif',
-              fontSize: 20,
+            style: TextStyle(
+              color: serif ? PortalColors.ink : PortalColors.inkSoft,
+              fontSize: serif ? 20 : 12.5,
+              height: 1.2,
               fontWeight: FontWeight.w700,
+              letterSpacing: serif ? 0 : .9,
+              fontFamily: serif ? 'serif' : null,
             ),
           ),
         ),
-        ?trailing,
+        trailing ?? const SizedBox.shrink(),
       ],
     );
   }
 }
 
-class _InlineInfo extends StatelessWidget {
-  const _InlineInfo({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: _homeMuted, size: 15),
-        const SizedBox(width: 5),
-        Text(
-          text,
-          style: const TextStyle(color: _homeMuted, fontSize: 12),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuietBadge extends StatelessWidget {
-  const _QuietBadge({required this.label, required this.color});
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.label,
+    required this.foreground,
+    required this.background,
+  });
 
   final String label;
-  final Color color;
+  final Color foreground;
+  final Color background;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: background,
+        borderRadius: BorderRadius.circular(PortalShape.chip),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
+          color: foreground,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 }
 
-class _SurfaceCard extends StatelessWidget {
-  const _SurfaceCard({required this.child, this.padding = EdgeInsets.zero});
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
+class _Dot extends StatelessWidget {
+  const _Dot();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _homeLine),
-      ),
-      child: child,
-    );
+    return const Icon(Icons.circle, size: 4, color: PortalColors.inkSoft);
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.icon, required this.text});
 
-  final IconData icon;
-  final String text;
+class _AgendaTile extends StatelessWidget {
+  const _AgendaTile({
+    super.key,
+    required this.time,
+    required this.initials,
+    required this.patient,
+    required this.description,
+    required this.tag,
+    required this.tagColor,
+    this.highlighted = false,
+    this.completed = false,
+    this.statusText,
+    this.statusColor,
+    this.statusIcon,
+    this.ocupada = false,
+    this.onConfirmar,
+    this.onCompletar,
+    this.onCancelar,
+    this.onVerFicha,
+    this.onUnirse,
+  });
+
+  final String time;
+  final String initials;
+  final String patient;
+  final String description;
+  final String tag;
+  final Color tagColor;
+  final bool highlighted;
+  final bool completed;
+  final String? statusText;
+  final Color? statusColor;
+  final IconData? statusIcon;
+
+  /// `true` mientras se guarda el estado de esta cita: deshabilita acciones.
+  final bool ocupada;
+  final VoidCallback? onConfirmar;
+  final VoidCallback? onCompletar;
+  final VoidCallback? onCancelar;
+  final VoidCallback? onVerFicha;
+  final VoidCallback? onUnirse;
+
+  bool get _tieneAcciones =>
+      onConfirmar != null ||
+      onCompletar != null ||
+      onCancelar != null ||
+      onVerFicha != null ||
+      onUnirse != null;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final narrow = MediaQuery.sizeOf(context).width < 480;
+    return _SurfaceCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        children: [
+          if (narrow)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 52,
+                      child: Text(
+                        time,
+                        style: const TextStyle(
+                          color: PortalColors.forest,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    _Avatar(
+                      initials: initials,
+                      background: highlighted
+                          ? PortalColors.sage
+                          : PortalColors.sageSoft,
+                      size: 38,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: _patientDetails()),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _appointmentTag(),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                SizedBox(
+                  width: 58,
+                  child: Text(
+                    time,
+                    style: const TextStyle(
+                      color: PortalColors.forest,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _Avatar(
+                  initials: initials,
+                  background: highlighted
+                      ? PortalColors.sage
+                      : PortalColors.sageSoft,
+                  size: 38,
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: _patientDetails()),
+                const SizedBox(width: 5),
+                _appointmentTag(),
+              ],
+            ),
+          if (statusText case final statusText?) ...[
+            const Divider(height: 18, color: PortalColors.line),
+            Row(
+              children: [
+                Icon(
+                  statusIcon ??
+                      (completed
+                          ? Icons.check_rounded
+                          : Icons.hourglass_bottom_rounded),
+                  color: statusColor ?? PortalColors.forest,
+                  size: 17,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    statusText,
+                    style: TextStyle(
+                      color: statusColor ?? PortalColors.forest,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (_tieneAcciones) ...[
+            const Divider(height: 18, color: PortalColors.line),
+            _acciones(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _patientDetails() {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: _homeBlue, size: 19),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: _homeMuted,
-              fontSize: 14,
-              height: 1.4,
-            ),
+        Text(
+          patient,
+          style: const TextStyle(
+            color: PortalColors.ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'serif',
           ),
         ),
+        const SizedBox(height: 3),
+        Text(description, style: const TextStyle(color: PortalColors.inkSoft, fontSize: 12)),
+      ],
+    );
+  }
+
+  Widget _appointmentTag() {
+    return _Tag(
+      label: tag,
+      foreground: tagColor,
+      background: tagColor == PortalColors.forest ? PortalColors.sage : PortalColors.sand,
+    );
+  }
+
+  /// Accion principal segun el estado, mas cancelar en el menu de desborde.
+  Widget _acciones() {
+    final estilo = OutlinedButton.styleFrom(
+      foregroundColor: PortalColors.forest,
+      side: BorderSide(color: PortalColors.forest.withValues(alpha: .5)),
+      visualDensity: VisualDensity.compact,
+    );
+
+    final principal = onConfirmar != null
+        ? OutlinedButton.icon(
+            onPressed: ocupada ? null : onConfirmar,
+            icon: const Icon(Icons.check_rounded, size: 15),
+            label: const Text('Confirmar'),
+            style: estilo,
+          )
+        : onCompletar != null
+            ? OutlinedButton.icon(
+                onPressed: ocupada ? null : onCompletar,
+                icon: const Icon(Icons.task_alt_rounded, size: 15),
+                label: const Text('Completar'),
+                style: estilo,
+              )
+            : onVerFicha != null
+                ? OutlinedButton.icon(
+                    onPressed: onVerFicha,
+                    icon: const Icon(Icons.description_outlined, size: 15),
+                    label: const Text('Ver ficha'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: PortalColors.forest,
+                      side: const BorderSide(color: PortalColors.line),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  )
+                : null;
+
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (ocupada)
+          const Padding(
+            padding: EdgeInsets.only(right: 2),
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        if (onUnirse != null)
+          OutlinedButton.icon(
+            onPressed: onUnirse,
+            icon: const Icon(Icons.videocam_rounded, size: 15),
+            label: const Text('Unirse'),
+            style: estilo,
+          ),
+        ?principal,
+        if (onCancelar != null)
+          PopupMenuButton<String>(
+            enabled: !ocupada,
+            tooltip: 'Más acciones',
+            onSelected: (_) => onCancelar!(),
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'cancelar',
+                child: Text('Cancelar cita'),
+              ),
+            ],
+            icon: const Icon(Icons.more_horiz_rounded, color: PortalColors.forest, size: 20),
+          ),
       ],
     );
   }
@@ -1242,43 +1828,272 @@ class _ConfidentialityNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(13),
+      key: const Key('confidentialityNotice'),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF3EF),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _homeGreen, style: BorderStyle.solid),
+        color: PortalColors.sand,
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: const Row(
+      child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.verified_user_outlined, color: _homeGreen, size: 18),
-          SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Aviso de confidencialidad sanitaria',
+          Row(
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: 16,
+                color: PortalColors.forest,
+              ),
+              SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Aviso de Confidencialidad Sanitaria',
                   style: TextStyle(
-                    color: _homeGreen,
-                    fontSize: 12,
+                    color: PortalColors.forest,
                     fontWeight: FontWeight.w700,
+                    fontSize: 13,
                   ),
                 ),
-                SizedBox(height: 4),
+              ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Los datos clínicos de tus pacientes son privados. Solo tú puedes verlos y cada vez que abres una ficha queda registrado, como exige la ley de protección de datos en salud.',
+            style: TextStyle(
+              color: PortalColors.inkSoft,
+              fontSize: 12,
+              height: 1.55,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+
+/// Barra inferior del portal: flota sobre el fondo calido y marca el destino
+/// activo con una pastilla verde. Se queda dentro de esta pantalla porque el
+/// resto de la app conserva la barra del contrato.
+class _PortalNav extends StatelessWidget {
+  const _PortalNav({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  static const List<
+      ({Key key, IconData icon, IconData activeIcon, String label})> _destinos = [
+    (
+      key: Key('navInicio'),
+      icon: Icons.dashboard_outlined,
+      activeIcon: Icons.dashboard_rounded,
+      label: 'Inicio',
+    ),
+    (
+      key: Key('navAgenda'),
+      icon: Icons.calendar_month_outlined,
+      activeIcon: Icons.calendar_month_rounded,
+      label: 'Agenda',
+    ),
+    (
+      key: Key('navAlertas'),
+      icon: Icons.warning_amber_outlined,
+      activeIcon: Icons.warning_amber_rounded,
+      label: 'Alertas',
+    ),
+    (
+      key: Key('navPerfil'),
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Perfil',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: PortalColors.surface,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: PortalShadows.nav,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < _destinos.length; i++)
+              Expanded(child: _destino(i, _destinos[i])),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _destino(
+    int indice,
+    ({Key key, IconData icon, IconData activeIcon, String label}) item,
+  ) {
+    final activo = indice == selectedIndex;
+    final color = activo ? PortalColors.forest : PortalColors.inkSoft;
+    return Semantics(
+      button: true,
+      selected: activo,
+      label: item.label,
+      child: Material(
+        color: activo ? PortalColors.sage : Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          key: item.key,
+          onTap: () => onDestinationSelected(indice),
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(activo ? item.activeIcon : item.icon, size: 21, color: color),
+                const SizedBox(height: 3),
                 Text(
-                  'Los datos clínicos requieren acceso autenticado. Esta vista '
-                  'solo contiene información ficticia de demostración.',
+                  item.label,
                   style: TextStyle(
-                    color: _homeMuted,
-                    fontSize: 11,
-                    height: 1.45,
+                    color: color,
+                    fontSize: 10.5,
+                    height: 1,
+                    fontWeight: activo ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Boton translucido sobre el encabezado verde.
+class _HeroAction extends StatelessWidget {
+  const _HeroAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final alertas = badge ?? 0;
+    return Material(
+      color: Colors.white.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: PortalColors.cream),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: PortalColors.cream,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (alertas > 0)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: PortalColors.cream,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$alertas',
+                    style: const TextStyle(
+                      color: PortalColors.forest,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Anillo decorativo del encabezado. No recibe toques.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.size, required this.opacity});
+
+  final double size;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: opacity),
+            width: 1.5,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Marca sin nombre, para el encabezado en pantallas anchas.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: PortalColors.cream.withValues(alpha: .55),
+          width: 1.5,
+        ),
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/images/logo_mindjora_marca.jpg',
+          width: 35,
+          height: 35,
+          fit: BoxFit.cover,
+          semanticLabel: 'Mindjora',
+        ),
       ),
     );
   }

@@ -53,6 +53,22 @@ venv/
 env/
 
 # Credenciales / entorno local
-*.env
-.env.local
-.env.*.local
+#
+# OJO: `*.env` NO cubre un archivo llamado `.env`. El `*` de un patron de
+# .gitignore no atraviesa el punto inicial, asi que `*.env` solo casaba con
+# cosas como `produccion.env`. Verificado con `git check-ignore`.
+.env
+.env.*
+!.env.example
+
+# Firma de la build de release de Android.
+#
+# La clave privada no puede estar en el repositorio: con ella se puede
+# firmar una version de la app que parece nuestra. `key.properties` y los
+# archivos `.jks` / `.keystore` quedan fuera.
+key.properties
+*.jks
+*.keystore
+
+# Estado local de la CLI de Supabase
+supabase/.temp/

@@ -1,0 +1,79 @@
+name: Verificacion
+
+on:
+  push:
+    branches: [frontend, main]
+  pull_request:
+    branches: [frontend, main]
+
+# Si dos pushes llegan seguidos, solo se ejecuta el ultimo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Analisis y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.3'
+          channel: stable
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Analisis estatico
+        run: flutter analyze --no-fatal-infos
+
+      - name: Pruebas
+        run: flutter test
+
+      - name: Dependencias directas al dia
+        run: python scripts/verificar_dependencias.py
+
+  secretos:
+    name: Sin secretos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # El escaner necesita el historial completo para buscar secretos en
+          # commits anteriores, no solo en el ultimo.
+          fetch-depth: 0
+
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          config_path: .gitleaks.toml
+          fail_on_error: true
+
+  permisos:
+    name: RLS y permisos
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar psql
+        if: ${{ env.SUPABASE_DB_URL != '' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Auditar RLS
+        if: ${{ env.SUPABASE_DB_URL != '' }}
+        run: |
+          psql "$SUPABASE_DB_URL" \
+            -v ON_ERROR_STOP=1 \
+            -f scripts/auditar_rls.sql
+
+      - name: Sin credenciales de base
+        if: ${{ env.SUPABASE_DB_URL == '' }}
+        run: |
+          echo "::notice::No hay secreto SUPABASE_DB_URL: la auditoria de RLS no se ejecuto."

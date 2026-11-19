@@ -1,85 +1,89 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/company_login_screen.dart';
+import 'package:mindjora_clinica/input_rules.dart';
 import 'package:mindjora_clinica/psychologist_home_screen.dart';
 import 'package:mindjora_clinica/register_screen.dart';
-import 'package:mindjora_clinica/input_rules.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
+import 'package:mindjora_clinica/theme/app_theme.dart';
+import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _ink = Color(0xFF24313A);
-const _muted = Color(0xFF5D6A72);
-const _blue = Color(0xFF405E78);
-const _page = Color(0xFFF4F5F2);
-const _line = Color(0xFFD3D8D1);
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(MindjoraApp(sesionActiva: await _haySesionDePsicologo()));
+}
 
-void main() {
-  runApp(const MindjoraApp());
+/// Restaura la sesion guardada, si sigue siendo de un psicologo.
+///
+/// El limite de tiempo evita que un arranque sin red se quede en el splash
+/// nativo: a los 8 segundos se muestra el login.
+Future<bool> _haySesionDePsicologo() async {
+  try {
+    return await AuthService()
+        .haySesionDePsicologo()
+        .timeout(const Duration(seconds: 8), onTimeout: () => false);
+  } catch (_) {
+    return false;
+  }
 }
 
 class MindjoraApp extends StatelessWidget {
-  const MindjoraApp({super.key});
+  const MindjoraApp({super.key, this.auth, this.sesionActiva = false});
+
+  // Se inyecta en los tests para que el flujo de login no dependa de la red.
+  final AuthService? auth;
+
+  /// `true` cuando habia una sesion guardada al abrir la app.
+  final bool sesionActiva;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Mindjora | Portal clínico',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: _page,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _blue,
-          primary: _blue,
-          surface: Colors.white,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 16,
-          ),
-          prefixIconColor: _muted,
-          hintStyle: const TextStyle(color: Color(0xFF98A0A5), fontSize: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _line),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _line, width: 1.3),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: _blue, width: 1.5),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF9B5D50)),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFF9B5D50), width: 1.5),
-          ),
-        ),
-        textTheme: const TextTheme(
-          headlineMedium: TextStyle(
-            color: _ink,
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            fontFamily: 'serif',
-          ),
-          bodyMedium: TextStyle(color: _muted, height: 1.5),
-        ),
-      ),
-      home: const LoginScreen(),
+      theme: AppTheme.light,
+      home: sesionActiva
+          ? Builder(
+              builder: (contexto) => PsychologistHomeScreen(
+                onLogout: _cerrarSesion(
+                  Navigator.of(contexto),
+                  auth ?? AuthService(),
+                  auth,
+                ),
+              ),
+            )
+          : LoginScreen(auth: auth),
     );
   }
 }
 
+/// Cierre de sesion desde el panel: vuelve al login.
+///
+/// Recibe el [NavigatorState] en vez de usar el `context` del widget porque
+/// al cerrar sesion el panel se desmonta y su `context` deja de ser valido.
+VoidCallback _cerrarSesion(
+  NavigatorState navigator,
+  AuthService auth,
+  AuthService? authParaLogin,
+) {
+  return () async {
+    await auth.cerrarSesion();
+    if (!navigator.mounted) return;
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginScreen(auth: authParaLogin),
+      ),
+    );
+  };
+}
+
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.auth});
+
+  // Se inyecta en los tests para probar el login sin pegarle a la red.
+  // Si es `null` se usa el servicio real contra Supabase.
+  final AuthService? auth;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -87,10 +91,11 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  late final AuthService _auth = widget.auth ?? AuthService();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
-  bool _mfaEnabled = true;
 
   @override
   void dispose() {
@@ -99,39 +104,63 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _ink,
-        ),
-      );
-  }
+  void _showNotice(String message) => mostrarAviso(context, message);
 
-  void _submit() {
+  bool _entrando = false;
+
+  /// Intenta iniciar sesion contra Supabase Auth.
+  ///
+  /// Antes solo comprobaba que los campos no estuvieran vacios y navega. Eso
+  /// dejaba entrar con cualquier correo y cualquier contrasena. Ahora la
+  /// decision la toma la base: si no hay sesion valida, no se entra.
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_entrando) return;
+
+    setState(() => _entrando = true);
+    final resultado = await _auth.iniciarSesionComoPsicologo(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _entrando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.textoParaUsuario);
+      return;
+    }
+
     final navigator = Navigator.of(context);
     navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => PsychologistHomeScreen(
-          onLogout: () {
-            navigator.pushReplacement(
-              MaterialPageRoute<void>(
-                builder: (_) => const LoginScreen(),
-              ),
-            );
-          },
+          onLogout: _cerrarSesion(navigator, _auth, widget.auth),
         ),
       ),
     );
   }
 
-  void _openRegistration() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+  /// Pide a Supabase el correo de recuperacion para el correo escrito arriba.
+  Future<void> _recuperarAcceso() async {
+    final correo = _emailController.text.trim();
+    if (correo.isEmpty) {
+      _showNotice('Escribe tu correo profesional.');
+      return;
+    }
+    final error = await _auth.recuperarAcceso(correo);
+    if (!mounted) return;
+    _showNotice(
+      error ??
+          'Si el correo esta registrado, te enviaremos un enlace para '
+              'restablecer la contrasena.',
+    );
+  }
+
+  void _openRegistration() {    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RegisterScreen(auth: widget.auth),
+      ),
+    );
   }
 
   // Abre el acceso de gestión para empresas (pantalla 1 del portal de empresa).
@@ -175,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         label: const Text('Acceso para empresas'),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(48, 48),
-                          foregroundColor: _muted,
+                          foregroundColor: AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -197,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _line, width: 1.5),
+        border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Form(
         key: _formKey,
@@ -227,13 +256,11 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const Expanded(child: _FieldLabel('Contraseña')),
                 TextButton(
-                  onPressed: () => _showNotice(
-                    'La recuperación de acceso estará disponible al conectar el servicio de identidad.',
-                  ),
+                  onPressed: _recuperarAcceso,
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    foregroundColor: _muted,
+                    foregroundColor: AppColors.textSecondary,
                     textStyle: const TextStyle(
                       fontSize: 13,
                       decoration: TextDecoration.underline,
@@ -278,42 +305,47 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F1),
+                color: AppColors.background,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: _line, width: 1.3),
+                border: Border.all(color: AppColors.border, width: 1.3),
               ),
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: _blue, size: 24),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  Icon(
+                    Icons.shield_outlined,
+                    color: AppColors.inkBlue,
+                    size: 24,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Verificación en dos pasos (2FA)',
                           style: TextStyle(
-                            color: _ink,
+                            color: AppColors.textPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Solicitar código por dispositivo autorizado',
-                          style: TextStyle(color: _muted, fontSize: 13),
+                          'Aún no disponible: falta configurar el segundo factor.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Switch.adaptive(
-                    key: const Key('mfaSwitch'),
-                    value: _mfaEnabled,
-                    activeTrackColor: _blue,
-                    onChanged: (enabled) {
-                      setState(() => _mfaEnabled = enabled);
-                    },
+                    key: Key('mfaSwitch'),
+                    value: false,
+                    activeTrackColor: AppColors.inkBlue,
+                    onChanged: null,
                   ),
                 ],
               ),
@@ -322,14 +354,28 @@ class _LoginScreenState extends State<LoginScreen> {
             SizedBox(
               height: 58,
               child: FilledButton.icon(
-                onPressed: _submit,
-                icon: const Icon(Icons.calendar_month_outlined, size: 22),
-                label: const Text(
-                  'Acceder al Consultorio',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                // Mientras consulta no se puede volver a pulsar: sin esto,
+                // dos toques seguidos abren dos sesiones.
+                onPressed: _entrando ? null : _submit,
+                icon: _entrando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.calendar_month_outlined, size: 22),
+                label: Text(
+                  _entrando ? 'Verificando...' : 'Acceder al Consultorio',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _blue,
+                  backgroundColor: AppColors.inkBlue,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
@@ -352,14 +398,14 @@ class _LoginScreenState extends State<LoginScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _line, width: 1.5),
+        border: Border.all(color: AppColors.border, width: 1.5),
       ),
       child: Column(
         children: [
           const Text(
             '¿Aún no dispones de cuenta clínica?',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, fontSize: 15),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
           ),
           const SizedBox(height: 4),
           TextButton.icon(
@@ -369,7 +415,7 @@ class _LoginScreenState extends State<LoginScreen> {
             label: const Text('Solicitar alta de colegiado'),
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
-              foregroundColor: _muted,
+              foregroundColor: AppColors.textSecondary,
               textStyle: const TextStyle(
                 fontSize: 16,
                 decoration: TextDecoration.underline,
@@ -392,18 +438,26 @@ class _LoginPageHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(bottom: 14),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _line, width: 1.5)),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1.5)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.square_rounded, color: _blue, size: 17),
+          ClipOval(
+            child: Image.asset(
+              'assets/images/logo_mindjora_marca.jpg',
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+              semanticLabel: 'Mindjora',
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Acceso Especialista',
               style: TextStyle(
-                color: _muted,
-                fontFamily: 'serif',
+                color: AppColors.textSecondary,
+                fontFamily: AppTypography.displayFamily,
                 fontSize: isNarrow ? 15 : 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -411,7 +465,10 @@ class _LoginPageHeader extends StatelessWidget {
           ),
           Text(
             'Portal Clínico v1.4',
-            style: TextStyle(color: _muted, fontSize: isNarrow ? 12 : 15),
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: isNarrow ? 12 : 15,
+            ),
           ),
         ],
       ),
@@ -429,18 +486,13 @@ class _LoginHero extends StatelessWidget {
     final iconSize = isNarrow ? 74.0 : 94.0;
     return Column(
       children: [
-        Container(
-          width: iconSize,
-          height: iconSize,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: _line, width: 1.5),
-          ),
-          child: Icon(
-            Icons.brush_outlined,
-            color: const Color(0xFF35665A),
-            size: isNarrow ? 38 : 48,
+        ClipOval(
+          child: Image.asset(
+            'assets/images/logo_mindjora_marca.jpg',
+            width: iconSize,
+            height: iconSize,
+            fit: BoxFit.cover,
+            semanticLabel: 'Mindjora',
           ),
         ),
         SizedBox(height: isNarrow ? 16 : 24),
@@ -448,8 +500,8 @@ class _LoginHero extends StatelessWidget {
           'MINDJORA',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: const Color(0xFF35665A),
-            fontFamily: 'serif',
+            color: AppColors.brand,
+            fontFamily: AppTypography.displayFamily,
             fontWeight: FontWeight.w700,
             fontSize: isNarrow ? 33 : 46,
             letterSpacing: -0.5,
@@ -462,7 +514,7 @@ class _LoginHero extends StatelessWidget {
             'Portal de gestión para profesionales de la salud mental y terapeutas',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: _muted,
+              color: AppColors.textSecondary,
               fontSize: isNarrow ? 15 : 19,
               height: 1.45,
             ),
@@ -478,24 +530,32 @@ class _PrivacyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _DashedBorderPainter(color: _line),
-      child: const Padding(
+    return const CustomPaint(
+      painter: DashedRectPainter(color: AppColors.border),
+      child: Padding(
         padding: EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.policy_outlined, color: _muted, size: 20),
+            Icon(
+              Icons.policy_outlined,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
             SizedBox(width: 12),
             Expanded(
               child: Text.rich(
                 TextSpan(
-                  style: TextStyle(color: _muted, fontSize: 13, height: 1.5),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
                   children: [
                     TextSpan(
                       text: 'Aviso de Tratamiento: ',
                       style: TextStyle(
-                        color: _ink,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -515,39 +575,6 @@ class _PrivacyNotice extends StatelessWidget {
   }
 }
 
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    const dashLength = 5.0;
-    const gapLength = 4.0;
-
-    for (var x = 0.0; x < size.width; x += dashLength + gapLength) {
-      final endX = math.min(x + dashLength, size.width);
-      canvas
-        ..drawLine(Offset(x, 0), Offset(endX, 0), paint)
-        ..drawLine(Offset(x, size.height), Offset(endX, size.height), paint);
-    }
-    for (var y = 0.0; y < size.height; y += dashLength + gapLength) {
-      final endY = math.min(y + dashLength, size.height);
-      canvas
-        ..drawLine(Offset(0, y), Offset(0, endY), paint)
-        ..drawLine(Offset(size.width, y), Offset(size.width, endY), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel(this.text);
 
@@ -558,7 +585,7 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        color: _ink,
+        color: AppColors.textPrimary,
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),

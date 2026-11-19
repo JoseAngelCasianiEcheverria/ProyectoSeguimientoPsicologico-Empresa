@@ -500,14 +500,14 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
 
   Widget _buildFooterLinks() {
     TextButton link(String label, String notice) => TextButton(
-          onPressed: () => _showNotice(notice),
-          style: TextButton.styleFrom(
-            foregroundColor: _muted,
-            minimumSize: const Size(48, 40),
-            textStyle: const TextStyle(fontSize: 11),
-          ),
-          child: Text(label),
-        );
+      onPressed: () => _showNotice(notice),
+      style: TextButton.styleFrom(
+        foregroundColor: _muted,
+        minimumSize: const Size(48, 40),
+        textStyle: const TextStyle(fontSize: 11),
+      ),
+      child: Text(label),
+    );
 
     // Wrap: en pantallas angostas el segundo enlace baja de renglón.
     return Wrap(
@@ -563,9 +563,9 @@ class _CorporatePrivacyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: const CompanyDashedBorderPainter(color: _line),
-      child: const Padding(
+    return const CustomPaint(
+      painter: CompanyDashedBorderPainter(color: _line),
+      child: Padding(
         padding: EdgeInsets.all(14),
         child: Text(
           'Privacidad y retención de datos corporativos: pendiente de '
@@ -577,4 +577,3 @@ class _CorporatePrivacyNotice extends StatelessWidget {
     );
   }
 }
-

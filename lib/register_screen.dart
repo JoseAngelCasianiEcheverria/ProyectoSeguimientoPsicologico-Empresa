@@ -1,48 +1,48 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mindjora_clinica/core/enfoques_terapeuticos.dart';
 import 'package:mindjora_clinica/input_rules.dart';
+import 'package:mindjora_clinica/repositories/auth_service.dart';
+import 'package:mindjora_clinica/shared/avisos.dart';
+import 'package:mindjora_clinica/shared/widgets/app_controls.dart';
+import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
+import 'package:mindjora_clinica/theme/tokens.dart';
 
-const _ink = Color(0xFF24313A);
-const _muted = Color(0xFF5D6A72);
-const _teal = Color(0xFF405E78);
-const _page = Color(0xFFF4F5F2);
-const _line = Color(0xFFD3D8D1);
 
 enum _PracticeMode { independent, organization }
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.auth});
+
+  /// Se inyecta en los tests para no pegarle a la red al registrar.
+  final AuthService? auth;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const _approaches = [
-    'TCC (Cognitivo-Conductual)',
-    'Humanista / Gestalt',
-    'Sistémica Familiar',
-    'Mindfulness & ACT',
-    'Psicodinámica Breve',
-    'EMDR / Trauma',
-    'Neuropsicología',
-  ];
+  static const _approaches = enfoquesTerapeuticos;
 
   final _formKey = GlobalKey<FormState>();
+  late final AuthService _auth = widget.auth ?? AuthService();
   final _nameController = TextEditingController();
   final _titleController = TextEditingController();
   final _licenseController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _organizationController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
   final _selectedApproaches = <String>{
     'TCC (Cognitivo-Conductual)',
     'Humanista / Gestalt',
     'Mindfulness & ACT',
   };
   _PracticeMode _practiceMode = _PracticeMode.organization;
+  bool _enviando = false;
+  bool _verContrasena = false;
+  bool _verConfirmacion = false;
 
   @override
   void dispose() {
@@ -52,22 +52,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _organizationController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
-  void _showNotice(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _ink,
-        ),
-      );
-  }
+  void _showNotice(String message) =>
+      mostrarAviso(context, message, color: AppColors.textPrimary);
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_enviando) return;
+
     final isValid = _formKey.currentState!.validate();
     if (_selectedApproaches.isEmpty) {
       _showNotice('Selecciona al menos un enfoque terapéutico.');
@@ -75,16 +70,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (!isValid) return;
 
-    _showNotice(
-      'Perfil completo en este dispositivo. Para enviar los datos y verificar '
-      'tu perfil, falta conectar el servicio seguro de registro.',
+    setState(() => _enviando = true);
+    final resultado = await _auth.registrarPsicologo(
+      nombre: _nameController.text,
+      correo: _emailController.text,
+      contrasena: _passwordController.text,
+      titulo: _titleController.text,
+      colegiatura: _licenseController.text,
+      telefono: _phoneController.text,
+      codigoEmpresa: _practiceMode == _PracticeMode.organization
+          ? _organizationController.text
+          : null,
+      enfoques: _selectedApproaches.toList(growable: false),
     );
+    if (!mounted) return;
+    setState(() => _enviando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.mensaje!);
+      return;
+    }
+
+    if (resultado.requiereConfirmacion) {
+      _showNotice(
+        'Cuenta creada. Revisa tu correo para confirmarla. Después, un '
+        'administrador validará tu colegiatura.',
+      );
+      return;
+    }
+
+    if (resultado.pendienteDeValidacion) {
+      _showNotice(
+        'Solicitud registrada. Un administrador validará tu colegiatura antes '
+        'de que puedas entrar al portal.',
+      );
+      return;
+    }
+
+    // El proyecto no exige confirmar el correo. La cuenta ya quedo creada,
+    // pero se cierra la sesion para que el acceso pase por el login normal.
+    await _auth.cerrarSesion();
+    if (!mounted) return;
+    _showNotice('Cuenta creada. Ya puedes iniciar sesión.');
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -107,6 +141,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 16),
                         _buildProfessionalDetails(constraints),
                         const SizedBox(height: 12),
+                        _buildAccess(),
+                        const SizedBox(height: 12),
                         _buildPracticeMode(),
                         const SizedBox(height: 12),
                         _buildApproaches(),
@@ -117,16 +153,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           height: 52,
                           child: FilledButton.icon(
                             key: const Key('registerSubmitButton'),
-                            onPressed: _submit,
-                            icon: const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Registrar y enviar a validación',
+                            onPressed: _enviando ? null : _submit,
+                            icon: _enviando
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              _enviando
+                                  ? 'Creando cuenta...'
+                                  : 'Registrar y enviar a validación',
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: _teal,
+                              backgroundColor: AppColors.inkBlue,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(11),
@@ -168,9 +215,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoNombre'),
             label: 'Nombre completo',
             controller: _nameController,
-            hint: 'Lic. Yani Casiani',
+            hint: 'Lic. nombre Apellido',
             icon: Icons.person_outline_rounded,
             inputFormatters: InputRules.personName,
             validator: InputRules.personNameValidator(
@@ -179,6 +227,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoTitulo'),
             label: 'Título profesional',
             controller: _titleController,
             hint: 'Psicóloga Clínica y de la Salud',
@@ -190,14 +239,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoColegiatura'),
             label: 'N° Colegiatura / Matrícula',
             controller: _licenseController,
             hint: 'CPsP-94812',
             icon: Icons.verified_user_outlined,
-            inputFormatters: InputRules.licenseNumber,
-            validator: InputRules.licenseNumberValidator(
-              'Ingresa tu número de colegiatura o licencia.',
-            ),
+            validator: (value) {
+              final texto = (value ?? '').trim();
+              if (texto.isEmpty) {
+                return 'Ingresa tu número de colegiatura o licencia.';
+              }
+              // Formatos reales: "CPsP-94812", "R-1234", "TPS 5543".
+              if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9 .\-]{2,19}$').hasMatch(texto)) {
+                return 'La colegiatura solo admite letras, numeros y guiones.';
+              }
+              return null;
+            },
           ),
           _infoMessage(
             icon: Icons.info_outline_rounded,
@@ -207,9 +264,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoCorreo'),
             label: 'Correo institucional o profesional',
             controller: _emailController,
-            hint: 'y.casiani@saludintegral.org',
+            hint: 'ejemplo@mindjora.org',
             icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             inputFormatters: InputRules.email,
@@ -219,14 +277,100 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
           _RegistrationField(
             width: fieldWidth,
+            key: const Key('campoTelefono'),
             label: 'Teléfono de contacto',
             controller: _phoneController,
-            hint: '+51 900 000 000',
+            hint: '+57 000 0000000',
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             // Solo deja escribir números, "+" y espacios (no letras).
             inputFormatters: InputRules.phone,
-            validator: InputRules.phoneValidator,
+            validator: (value) {
+              final texto = (value ?? '').trim();
+              final digitos = texto.replaceAll(RegExp(r'[^0-9]'), '');
+              if (digitos.length < 7 || digitos.length > 15) {
+                return 'Ingresa un teléfono de contacto válido.';
+              }
+              return null;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccess() {
+    return _RegistrationCard(
+      icon: Icons.lock_outline_rounded,
+      title: 'Acceso al Portal',
+      subtitle: 'Credenciales con las que entrarás a tu panel',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _RegistrationField(
+            key: const Key('registerPasswordField'),
+            label: 'Contraseña',
+            controller: _passwordController,
+            hint: 'Mínimo 8 caracteres',
+            icon: Icons.lock_outline_rounded,
+            obscureText: !_verContrasena,
+            suffix: IconButton(
+              key: const Key('registerPasswordToggle'),
+              onPressed: () =>
+                  setState(() => _verContrasena = !_verContrasena),
+              tooltip: _verContrasena
+                  ? 'Ocultar contraseña'
+                  : 'Mostrar contraseña',
+              icon: Icon(
+                _verContrasena
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+              ),
+            ),
+            validator: (value) {
+              final clave = value ?? '';
+              if (clave.length < 8) {
+                return 'Usa al menos 8 caracteres.';
+              }
+              // Una clave de solo letras es facil de adivinar. La
+              // comprobacion de contrasenas filtradas la hace Supabase, que
+              // todavia esta sin activar.
+              if (!RegExp(r'[A-Za-z]').hasMatch(clave) ||
+                  !RegExp(r'[0-9]').hasMatch(clave)) {
+                return 'Combina letras y numeros.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          _RegistrationField(
+            key: const Key('registerConfirmField'),
+            label: 'Repetir contraseña',
+            controller: _confirmController,
+            hint: 'La misma contraseña',
+            icon: Icons.lock_reset_rounded,
+            obscureText: !_verConfirmacion,
+            suffix: IconButton(
+              key: const Key('registerConfirmToggle'),
+              onPressed: () =>
+                  setState(() => _verConfirmacion = !_verConfirmacion),
+              tooltip: _verConfirmacion
+                  ? 'Ocultar contraseña'
+                  : 'Mostrar contraseña',
+              icon: Icon(
+                _verConfirmacion
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 20,
+              ),
+            ),
+            validator: (value) {
+              if (value != _passwordController.text) {
+                return 'Las contraseñas no coinciden.';
+              }
+              return null;
+            },
           ),
         ],
       ),
@@ -282,7 +426,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   label: const Text('Validar'),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
-                    foregroundColor: _ink,
+                    foregroundColor: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -308,7 +452,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }) {
     final isSelected = _practiceMode == mode;
     return Material(
-      color: isSelected ? const Color(0xFFF0F3F6) : const Color(0xFFF3F4F1),
+      color: isSelected ? AppColors.backgroundSoft2 : AppColors.background,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: Key('practiceMode-${mode.name}'),
@@ -318,16 +462,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(5),
             border: Border.all(
-              color: isSelected ? _teal : _line,
+              color: isSelected ? AppColors.inkBlue : AppColors.border,
               width: isSelected ? 1.5 : 1,
             ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Radio<_PracticeMode>(value: mode, activeColor: _teal),
+              AppRadio(
+                selected: isSelected,
+                onChanged: () => setState(() => _practiceMode = mode),
+              ),
               const SizedBox(width: 4),
-              Icon(icon, color: const Color(0xFF59727A), size: 18),
+              Icon(icon, color: AppColors.textSecondary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Padding(
@@ -338,7 +485,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Text(
                         title,
                         style: const TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -347,7 +494,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Text(
                         description,
                         style: const TextStyle(
-                          color: _muted,
+                          color: AppColors.textSecondaryAlt2,
                           fontSize: 13,
                           height: 1.45,
                         ),
@@ -389,16 +536,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   }
                 });
               },
-              selectedColor: _teal,
-              backgroundColor: const Color(0xFFEEF0EC),
+              selectedColor: AppColors.inkBlue,
+              backgroundColor: AppColors.backgroundSoft,
               labelStyle: TextStyle(
                 color: _selectedApproaches.contains(approach)
                     ? Colors.white
-                    : _muted,
+                    : AppColors.textSecondaryAlt2,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
-              side: const BorderSide(color: _line),
+              side: const BorderSide(color: AppColors.border),
               shape: const StadiumBorder(),
               materialTapTargetSize: MaterialTapTargetSize.padded,
             ),
@@ -412,19 +559,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0EC),
+        color: AppColors.backgroundSoft,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: _teal, size: 16),
+          Icon(icon, color: AppColors.inkBlue, size: 16),
           const SizedBox(width: 7),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(color: _muted, fontSize: 12, height: 1.4),
+              style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
             ),
           ),
         ],
@@ -441,7 +588,7 @@ class _RegistrationHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(bottom: 16),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _line, width: 1.2)),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,7 +599,7 @@ class _RegistrationHeader extends StatelessWidget {
                 child: Text(
                   'Registro de Psicólogo',
                   style: TextStyle(
-                    color: _ink,
+                    color: AppColors.textPrimary,
                     fontFamily: 'serif',
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
@@ -468,14 +615,14 @@ class _RegistrationHeader extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.arrow_back_rounded),
-                color: _teal,
+                color: AppColors.inkBlue,
               ),
             ],
           ),
           const SizedBox(height: 4),
           const Text(
             'Acreditación profesional y configuración de práctica clínica',
-            style: TextStyle(color: _muted, fontSize: 14, height: 1.45),
+            style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 14, height: 1.45),
           ),
         ],
       ),
@@ -503,7 +650,7 @@ class _RegistrationCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line, width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -511,7 +658,7 @@ class _RegistrationCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.only(bottom: 8),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: _line)),
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -520,10 +667,10 @@ class _RegistrationCard extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF0EC),
+                    color: AppColors.backgroundSoft,
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Icon(icon, color: _teal, size: 18),
+                  child: Icon(icon, color: AppColors.inkBlue, size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -533,7 +680,7 @@ class _RegistrationCard extends StatelessWidget {
                       Text(
                         title,
                         style: const TextStyle(
-                          color: _ink,
+                          color: AppColors.textPrimary,
                           fontFamily: 'serif',
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
@@ -542,7 +689,7 @@ class _RegistrationCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: const TextStyle(color: _muted, fontSize: 12),
+                        style: const TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12),
                       ),
                     ],
                   ),
@@ -570,6 +717,7 @@ class _RegistrationField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.suffix,
+    this.obscureText = false,
   });
 
   final double? width;
@@ -582,6 +730,7 @@ class _RegistrationField extends StatelessWidget {
   // Filtros de teclado (ej. solo números en el teléfono).
   final List<TextInputFormatter>? inputFormatters;
   final Widget? suffix;
+  final bool obscureText;
 
   @override
   Widget build(BuildContext context) {
@@ -593,7 +742,7 @@ class _RegistrationField extends StatelessWidget {
           Text(
             label,
             style: const TextStyle(
-              color: _ink,
+              color: AppColors.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w500,
             ),
@@ -604,6 +753,7 @@ class _RegistrationField extends StatelessWidget {
             keyboardType: keyboardType,
             inputFormatters: inputFormatters,
             validator: validator,
+            obscureText: obscureText,
             decoration: InputDecoration(
               hintText: hint,
               prefixIcon: Icon(icon, size: 17),
@@ -626,26 +776,26 @@ class _RegistrationField extends StatelessWidget {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _line),
+                borderSide: const BorderSide(color: AppColors.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _line, width: 1.2),
+                borderSide: const BorderSide(color: AppColors.border, width: 1.2),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: _teal, width: 1.5),
+                borderSide: const BorderSide(color: AppColors.inkBlue, width: 1.5),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: Color(0xFF9B5D50)),
+                borderSide: const BorderSide(color: AppSemanticColors.criticalFg),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(4),
-                borderSide: const BorderSide(color: Color(0xFF9B5D50)),
+                borderSide: const BorderSide(color: AppSemanticColors.criticalFg),
               ),
             ),
-            style: const TextStyle(color: _ink, fontSize: 14),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
           ),
         ],
       ),
@@ -661,13 +811,13 @@ class _ReviewNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0EC),
+        color: AppColors.backgroundSoft,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
       ),
       child: const Row(
         children: [
-          Icon(Icons.fact_check_outlined, color: _teal, size: 20),
+          Icon(Icons.fact_check_outlined, color: AppColors.inkBlue, size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -676,7 +826,7 @@ class _ReviewNotice extends StatelessWidget {
                 Text(
                   'Revisión de perfil estimada: 24 a 48 horas',
                   style: TextStyle(
-                    color: _ink,
+                    color: AppColors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -686,7 +836,7 @@ class _ReviewNotice extends StatelessWidget {
                   'El expediente entra en cola de revisión profesional antes '
                   'de habilitar disponibilidad de consultas, tras conectar el '
                   'servicio de registro.',
-                  style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+                  style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
                 ),
               ],
             ),
@@ -702,19 +852,19 @@ class _PrivacyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _DashedBorderPainter(color: _line),
-      child: const Padding(
+    return const CustomPaint(
+      painter: DashedRectPainter(color: AppColors.border),
+      child: Padding(
         padding: EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline_rounded, color: _muted, size: 16),
+            Icon(Icons.lock_outline_rounded, color: AppColors.textSecondaryAlt2, size: 16),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Privacidad y retención de datos: pendiente de verificación humana.',
-                style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
               ),
             ),
           ],
@@ -722,37 +872,4 @@ class _PrivacyNotice extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.4
-      ..style = PaintingStyle.stroke;
-    const dashLength = 5.0;
-    const gapLength = 4.0;
-
-    for (var x = 0.0; x < size.width; x += dashLength + gapLength) {
-      final endX = math.min(x + dashLength, size.width);
-      canvas
-        ..drawLine(Offset(x, 0), Offset(endX, 0), paint)
-        ..drawLine(Offset(x, size.height), Offset(endX, size.height), paint);
-    }
-    for (var y = 0.0; y < size.height; y += dashLength + gapLength) {
-      final endY = math.min(y + dashLength, size.height);
-      canvas
-        ..drawLine(Offset(0, y), Offset(0, endY), paint)
-        ..drawLine(Offset(size.width, y), Offset(size.width, endY), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
