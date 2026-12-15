@@ -27,22 +27,11 @@ class AppConfig {
   static const String supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: '');
 
-  /// Id del psicologo que se muestra al entrar.
+  /// Id del psicologo usado por las pruebas de la pantalla de practica.
   ///
-  /// ## Provisional, y por que
-  ///
-  /// El login de la app todavia no autentica: valida que los campos no esten
-  /// vacios y navega. Sin sesion no hay forma de saber quien entro, asi que
-  /// el id viaja por configuracion.
-  ///
-  /// Cuando exista autenticacion real, esto se reemplaza por el RPC
-  /// `mi_psicologo_id()` que ya esta en la base. Ese es el camino correcto y
-  /// ya funciona con RLS: `public.mi_psicologo_id()` devuelve
-  /// `psicologo.id_psicologo` del usuario autenticado, y `null` si la sesion
-  /// no corresponde a un psicologo.
-  ///
-  /// Ojo: es un id de la base, no un nombre. Cambia si se resiembra con otro
-  /// orden de insercion. Por eso va en `.env` y no como constante en el codigo.
+  /// El acceso real ya autentica con Supabase Auth y resuelve al psicologo
+  /// con `mi_psicologo_id()`. Este valor solo fija el id en pruebas y
+  /// demostraciones donde no hay sesion; no es una credencial ni un secreto.
   static const String idPsicologoDemo =
       String.fromEnvironment('ID_PSICOLOGO', defaultValue: '');
 

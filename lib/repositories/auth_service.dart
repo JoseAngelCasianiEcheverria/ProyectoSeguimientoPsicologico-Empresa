@@ -68,6 +68,22 @@ class ResultadoRegistro {
   bool get exito => mensaje == null;
 }
 
+class ResultadoCodigoEmpresa {
+  const ResultadoCodigoEmpresa.valido(this.codigo, this.nombre)
+      : valido = true,
+        mensaje = null;
+
+  const ResultadoCodigoEmpresa.error(this.mensaje)
+      : valido = false,
+        codigo = '',
+        nombre = '';
+
+  final bool valido;
+  final String codigo;
+  final String nombre;
+  final String? mensaje;
+}
+
 /// Resultado de un intento de inicio de sesion.
 ///
 /// Es una union a proposito: `ok` y `error` nunca estan ambos puestos, y el
@@ -97,6 +113,37 @@ class AuthService {
 
   Future<SupabaseClient> get _cliente async =>
       _clienteExterno ?? AppSupabase.instance();
+
+  Future<ResultadoCodigoEmpresa> verificarCodigoEmpresa(String codigo) async {
+    final texto = codigo.trim().toUpperCase();
+    if (texto.isEmpty) {
+      return const ResultadoCodigoEmpresa.error(
+        'Ingresa el código de tu empresa o clínica.',
+      );
+    }
+    try {
+      final cliente = await _cliente;
+      final filas = await cliente.rpc(
+        'verificar_codigo_empresa',
+        params: {'p_codigo': texto},
+      );
+      final lista = (filas as List?) ?? const [];
+      if (lista.isEmpty) {
+        return ResultadoCodigoEmpresa.error(
+          'No encontramos una empresa con el código $texto.',
+        );
+      }
+      final fila = lista.first as Map;
+      return ResultadoCodigoEmpresa.valido(
+        (fila['codigo'] as String?) ?? texto,
+        (fila['nombre'] as String?) ?? '',
+      );
+    } catch (_) {
+      return const ResultadoCodigoEmpresa.error(
+        'No pudimos verificar el código. Revisa tu conexión.',
+      );
+    }
+  }
 
   /// Intenta iniciar sesion.
   ///

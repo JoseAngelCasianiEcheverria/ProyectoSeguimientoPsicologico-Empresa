@@ -19,11 +19,28 @@ class _Envio {
 }
 
 class _AuthFalsa extends AuthService {
-  _AuthFalsa(this.resultado);
+  _AuthFalsa(this.resultado, {this.codigoValido});
 
   final ResultadoRegistro resultado;
+  final String? codigoValido;
   _Envio? ultimo;
   int cierres = 0;
+  int validaciones = 0;
+
+  @override
+  Future<ResultadoCodigoEmpresa> verificarCodigoEmpresa(String codigo) async {
+    validaciones++;
+    final texto = codigo.trim().toUpperCase();
+    if (codigoValido != null && texto != codigoValido) {
+      return ResultadoCodigoEmpresa.error(
+        'No encontramos una empresa con el código $texto.',
+      );
+    }
+    return ResultadoCodigoEmpresa.valido(
+      texto,
+      'Consultorio Demo Mindjora',
+    );
+  }
 
   @override
   Future<ResultadoRegistro> registrarPsicologo({
@@ -126,6 +143,7 @@ void main() {
     expect(fake.ultimo!.nombre, 'Ana Perez');
     expect(fake.ultimo!.correo, 'ana@demo.test');
     expect(fake.ultimo!.codigoEmpresa, 'DEMO-MINDJORA');
+    expect(fake.validaciones, 1);
     expect(fake.ultimo!.enfoques, isNotEmpty);
     expect(
       find.text(
@@ -136,6 +154,24 @@ void main() {
     );
     // No se cierra una sesion que nunca se abrio.
     expect(fake.cierres, 0);
+  });
+
+  testWidgets('no registra si el codigo de empresa no existe en la base', (
+    tester,
+  ) async {
+    final fake = _AuthFalsa(
+      const ResultadoRegistro.exito(requiereConfirmacion: false),
+      codigoValido: 'OTRA-EMPRESA',
+    );
+    await abrir(tester, fake);
+    await llenar(tester);
+    await enviar(tester);
+
+    expect(
+      find.text('No encontramos una empresa con el código DEMO-MINDJORA.'),
+      findsOneWidget,
+    );
+    expect(fake.ultimo, isNull);
   });
 
   testWidgets('muestra el error del servicio y deja reintentar', (

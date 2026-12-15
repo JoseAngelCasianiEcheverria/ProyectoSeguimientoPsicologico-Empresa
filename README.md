@@ -171,11 +171,16 @@ Estas cosas no se pueden hacer desde el codigo:
 
 ## Estado actual
 
-El login autentica contra Supabase Auth de verdad y comprueba el rol: una
-cuenta que no es de psicologo no entra al panel. El panel del psicologo lee
-de la base el perfil, la agenda y las alertas. El registro de psicologo crea
-la cuenta y deja una solicitud pendiente de validacion de la colegiatura: el
-rol lo concede la base, no la app.
+Esta aplicación abre el portal de administración. Una cuenta con rol
+`ADMINISTRADOR` puede revisar las solicitudes pendientes de psicólogos y
+aceptarlas; el cambio de rol y el registro de la aprobación los realiza la
+función `public.aprobar_solicitud_psicologo(p_id_usuario)` en Supabase.
+
+El portal clínico conservado en el repositorio autentica contra Supabase Auth
+y comprueba el rol antes de mostrar el panel del psicólogo. Ese panel lee de
+la base el perfil, la agenda y las alertas. El registro de psicólogo crea la
+cuenta y deja una solicitud pendiente de validación de la colegiatura: el rol
+lo concede la base, no la app.
 
 Las pantallas de acceso, registro y panel del psicólogo siguen el diseño visual
 de referencia, son adaptables a móvil y web, e incluyen validación local de

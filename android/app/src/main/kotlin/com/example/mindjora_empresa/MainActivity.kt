@@ -1,4 +1,4 @@
-package com.example.mindjora_clinica
+package com.example.mindjora_empresa
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mindjora_clinica/company_shared.dart';
 import 'package:mindjora_clinica/input_rules.dart';
+import 'package:mindjora_clinica/repositories/company_service.dart';
 
 // Paleta tomada del diseño de Figma (misma que la pantalla de acceso).
 const _ink = Color(0xFF24313A);
@@ -43,13 +44,14 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
   final _adminPhoneController = TextEditingController();
   final _adminPasswordController = TextEditingController();
 
-  // El código se "autogenera" con el año actual (ej. EMP-SALUD-2026).
-  late final String _companyCode = 'EMP-SALUD-${DateTime.now().year}';
-  // Controlador propio del campo de solo lectura (se crea una sola vez).
+  // Codigo con entropia: el anio solo no distingue entre empresas.
+  late String _companyCode = generarCodigoEmpresa();
   late final _codeController = TextEditingController(text: _companyCode);
 
   int _licenses = 20; // valor inicial que muestra el diseño
   bool _hidePassword = true;
+  bool _creando = false;
+  final CompanyService _service = CompanyService();
 
   @override
   void dispose() {
@@ -108,13 +110,48 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
     _showNotice('Código $_companyCode copiado.');
   }
 
-  void _submit() {
+  void _regenerarCodigo() {
+    setState(() {
+      _companyCode = generarCodigoEmpresa();
+      _codeController.text = _companyCode;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_creando) return;
     if (!_formKey.currentState!.validate()) return;
-    // TODO(backend): enviar los datos al servicio de registro corporativo.
-    _showNotice(
-      'Datos válidos en este dispositivo. Para crear la entidad y asignar '
-      'las licencias falta conectar el servicio de registro corporativo.',
+
+    setState(() => _creando = true);
+    final codigo = _codeController.text.trim().toUpperCase();
+    final resultado = await _service.registrarEmpresa(
+      codigo: codigo,
+      nombre: _nameController.text.trim(),
+      nit: _taxIdController.text.trim(),
+      sector: _sectorController.text.trim(),
+      telefono: _adminPhoneController.text.trim(),
+      cantidad: _licenses,
+      nombreAdmin: _adminNameController.text.trim(),
+      correoAdmin: _adminEmailController.text.trim(),
+      contrasenaAdmin: _adminPasswordController.text,
     );
+    if (!mounted) return;
+    setState(() => _creando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.mensaje ?? 'No pudimos registrar la empresa.');
+      return;
+    }
+
+    if (resultado.requiereConfirmacion) {
+      _showNotice(
+        'Cuenta creada. Confirma el correo antes de entrar al panel. '
+        'Codigo: $codigo',
+      );
+      return;
+    }
+
+    _showNotice('Empresa creada con el codigo $codigo.');
+    Navigator.of(context).pop();
   }
 
   @override
@@ -173,10 +210,11 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                           height: 52,
                           child: FilledButton(
                             key: const Key('createCompanyButton'),
-                            onPressed: _submit,
+                            onPressed: _creando ? null : _submit,
                             style: FilledButton.styleFrom(
                               backgroundColor: _slate,
                               foregroundColor: Colors.white,
+                              disabledBackgroundColor: _muted,
                               textStyle: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -185,8 +223,10 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
-                            child: const Text(
-                              'Crear Entidad y Configurar Licencias',
+                            child: Text(
+                              _creando
+                                  ? 'Creando empresa...'
+                                  : 'Crear Entidad y Configurar Licencias',
                             ),
                           ),
                         ),
@@ -322,25 +362,42 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
             title: 'Identificación de la Entidad',
           ),
           const SizedBox(height: 14),
-          // Código único: solo lectura, con botón para copiarlo.
           _Field(
             fieldKey: const Key('companyCodeField'),
             label: 'Código Único de Empresa',
-            tag: 'Autogenerado',
+            tag: 'Obligatorio',
             controller: _codeController,
-            readOnly: true,
             monospace: true,
-            suffix: IconButton(
-              key: const Key('copyCodeButton'),
-              tooltip: 'Copiar código',
-              onPressed: _copyCode,
-              icon: const Icon(Icons.copy_rounded, size: 18),
+            inputFormatters: InputRules.organizationCode,
+            validator: (value) {
+              final texto = (value ?? '').trim().toUpperCase();
+              if (texto.isEmpty) return 'El código de empresa es obligatorio.';
+              if (!RegExp(r'^[A-Z0-9-]{3,20}$').hasMatch(texto)) {
+                return 'Usa de 3 a 20 caracteres: letras, números y guion.';
+              }
+              return null;
+            },
+            suffix: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: const Key('regenerateCodeButton'),
+                  tooltip: 'Generar otro código',
+                  onPressed: _regenerarCodigo,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                ),
+                IconButton(
+                  key: const Key('copyCodeButton'),
+                  tooltip: 'Copiar código',
+                  onPressed: _copyCode,
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 6),
           const Text(
-            'Identificador asignado para vinculación de terapeutas adscritos '
-            'y nómina activa.',
+            'Identificador obligatorio para vincular terapeutas y nómina.',
             style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
           ),
           const SizedBox(height: 14),
@@ -808,7 +865,6 @@ class _Field extends StatelessWidget {
     this.inputFormatters,
     this.textInputAction,
     this.suffix,
-    this.readOnly = false,
     this.obscure = false,
     this.monospace = false,
     this.maxLines = 1,
@@ -825,7 +881,6 @@ class _Field extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction? textInputAction;
   final Widget? suffix;
-  final bool readOnly;
   final bool obscure;
   final bool monospace;
   final int maxLines;
@@ -862,7 +917,6 @@ class _Field extends StatelessWidget {
         TextFormField(
           key: fieldKey,
           controller: controller,
-          readOnly: readOnly,
           obscureText: obscure,
           maxLines: obscure ? 1 : maxLines,
           keyboardType: keyboardType,
@@ -879,7 +933,7 @@ class _Field extends StatelessWidget {
             hintStyle: const TextStyle(color: Color(0xFF98A0A5), fontSize: 13),
             suffixIcon: suffix,
             filled: true,
-            fillColor: readOnly ? const Color(0xFFF3F4F1) : Colors.white,
+            fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
               vertical: 14,

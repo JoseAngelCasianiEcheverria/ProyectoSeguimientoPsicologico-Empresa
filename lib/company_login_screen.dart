@@ -3,6 +3,7 @@ import 'package:mindjora_clinica/company_dashboard_screen.dart';
 import 'package:mindjora_clinica/company_register_screen.dart';
 import 'package:mindjora_clinica/company_shared.dart';
 import 'package:mindjora_clinica/input_rules.dart';
+import 'package:mindjora_clinica/repositories/company_service.dart';
 
 // Paleta tomada del diseño de Figma (misma familia que el resto del proyecto).
 const _ink = Color(0xFF24313A);
@@ -13,11 +14,11 @@ const _page = Color(0xFFF4F5F2);
 const _line = Color(0xFFD3D8D1);
 
 /// Pantalla 1 del portal de empresa: "Acceso de Gestión".
-///
-/// Igual que el login del psicólogo, esta pantalla solo valida los campos
-/// de forma local; la autenticación real y el SSO se conectan después.
 class CompanyLoginScreen extends StatefulWidget {
-  const CompanyLoginScreen({super.key});
+  const CompanyLoginScreen({super.key, this.service, this.onAuthenticated});
+
+  final CompanyService? service;
+  final VoidCallback? onAuthenticated;
 
   @override
   State<CompanyLoginScreen> createState() => _CompanyLoginScreenState();
@@ -25,16 +26,16 @@ class CompanyLoginScreen extends StatefulWidget {
 
 class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _taxIdController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
-  bool _keepSession = false;
+  bool _keepSession = true;
+  bool _entrando = false;
+  late final CompanyService _service = widget.service ?? CompanyService();
 
   @override
   void dispose() {
     // Liberar los controladores evita fugas de memoria.
-    _taxIdController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -53,16 +54,38 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
       );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_entrando) return;
     if (!_formKey.currentState!.validate()) return;
-    // Igual que en el login del psicólogo: solo valida los campos y abre un
-    // panel de demostración; la autenticación real se conecta después.
+
+    setState(() => _entrando = true);
+    final resultado = await _service.iniciarSesion(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _entrando = false);
+
+    if (!resultado.exito) {
+      _showNotice(resultado.mensaje ?? 'No pudimos iniciar sesion.');
+      return;
+    }
+
+    await _service.guardarPreferenciaSesion(_keepSession);
+    if (!mounted) return;
+
+    if (widget.onAuthenticated != null) {
+      widget.onAuthenticated!();
+      return;
+    }
+
     final navigator = Navigator.of(context);
     navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => CompanyDashboardScreen(
-          // Al cerrar sesión se vuelve al acceso de gestión.
-          onLogout: () {
+          onLogout: () async {
+            await _service.cerrarSesion();
+            if (!navigator.mounted) return;
             navigator.pushReplacement(
               MaterialPageRoute<void>(
                 builder: (_) => const CompanyLoginScreen(),
@@ -245,27 +268,6 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const _FieldLabel(
-              'Identificador de Empresa o Tax ID',
-              trailing: 'RUT / NIF / CIF',
-            ),
-            const SizedBox(height: 6),
-            TextFormField(
-              key: const Key('companyTaxIdField'),
-              controller: _taxIdController,
-              textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.characters,
-              // Solo letras, números, punto y guion (sin espacios).
-              inputFormatters: InputRules.taxId,
-              decoration: const InputDecoration(
-                hintText: 'Ej. CL-84920194-K o ENT-042',
-                prefixIcon: Icon(Icons.badge_outlined, size: 19),
-              ),
-              validator: InputRules.taxIdValidator(
-                'Ingresa el identificador de tu empresa.',
-              ),
-            ),
-            const SizedBox(height: 16),
             const _FieldLabel('Correo corporativo'),
             const SizedBox(height: 6),
             TextFormField(
@@ -363,10 +365,21 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
               height: 50,
               child: FilledButton.icon(
                 key: const Key('companyLoginButton'),
-                onPressed: _submit,
+                onPressed: _entrando ? null : _submit,
                 iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('Entrar al panel de gestión'),
+                icon: _entrando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(
+                  _entrando ? 'Verificando...' : 'Entrar al panel de gestión',
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: _slate,
                   foregroundColor: Colors.white,
@@ -529,30 +542,20 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
   }
 }
 
-// Etiqueta de campo con texto opcional alineado a la derecha.
 class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text, {this.trailing});
+  const _FieldLabel(this.text);
 
   final String text;
-  final String? trailing;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        if (trailing != null)
-          Text(trailing!, style: const TextStyle(color: _muted, fontSize: 11)),
-      ],
+    return Text(
+      text,
+      style: const TextStyle(
+        color: _ink,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }

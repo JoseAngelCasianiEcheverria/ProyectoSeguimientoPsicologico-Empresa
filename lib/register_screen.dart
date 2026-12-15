@@ -40,6 +40,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     'Mindfulness & ACT',
   };
   _PracticeMode _practiceMode = _PracticeMode.organization;
+  bool _validando = false;
+  String? _validatedCode;
+  String? _validatedName;
   bool _enviando = false;
   bool _verContrasena = false;
   bool _verConfirmacion = false;
@@ -60,6 +63,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _showNotice(String message) =>
       mostrarAviso(context, message, color: AppColors.textPrimary);
 
+  Future<void> _validarCodigo() async {
+    if (_validando) return;
+    setState(() => _validando = true);
+    final resultado = await _auth.verificarCodigoEmpresa(
+      _organizationController.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _validando = false;
+      _validatedCode = resultado.valido ? resultado.codigo : null;
+      _validatedName = resultado.valido ? resultado.nombre : null;
+    });
+    _showNotice(
+      resultado.valido
+          ? 'Empresa verificada: ${resultado.nombre}'
+          : resultado.mensaje ?? 'No pudimos verificar el código.',
+    );
+  }
+
   Future<void> _submit() async {
     if (_enviando) return;
 
@@ -70,6 +92,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (!isValid) return;
 
+    String? codigoEmpresa;
+    if (_practiceMode == _PracticeMode.organization) {
+      final validacion = await _auth.verificarCodigoEmpresa(
+        _organizationController.text,
+      );
+      if (!validacion.valido) {
+        _showNotice(validacion.mensaje ?? 'No pudimos verificar el código.');
+        return;
+      }
+      codigoEmpresa = validacion.codigo;
+      if (!mounted) return;
+      setState(() {
+        _validatedCode = validacion.codigo;
+        _validatedName = validacion.nombre;
+      });
+    }
+
     setState(() => _enviando = true);
     final resultado = await _auth.registrarPsicologo(
       nombre: _nameController.text,
@@ -78,9 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       titulo: _titleController.text,
       colegiatura: _licenseController.text,
       telefono: _phoneController.text,
-      codigoEmpresa: _practiceMode == _PracticeMode.organization
-          ? _organizationController.text
-          : null,
+      codigoEmpresa: codigoEmpresa,
       enfoques: _selectedApproaches.toList(growable: false),
     );
     if (!mounted) return;
@@ -419,9 +456,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   'Ingresa el código de tu empresa o clínica.',
                 ),
                 suffix: TextButton.icon(
-                  onPressed: () => _showNotice(
-                    'La verificación requiere conectarse al registro institucional.',
-                  ),
+                  key: const Key('validateOrganizationCodeButton'),
+                  onPressed: _validando ? null : _validarCodigo,
                   icon: const Icon(Icons.sync_rounded, size: 16),
                   label: const Text('Validar'),
                   style: TextButton.styleFrom(
@@ -432,10 +468,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 10),
               _infoMessage(
-                icon: Icons.hourglass_top_rounded,
-                text:
-                    'Institución y asignación sujetas a confirmación '
-                    'institucional.',
+                icon: _validatedCode != null
+                    ? Icons.verified_outlined
+                    : Icons.hourglass_top_rounded,
+                text: _validatedName != null
+                    ? 'Empresa verificada: $_validatedName. Código $_validatedCode.'
+                    : 'Institución y asignación sujetas a confirmación '
+                        'institucional.',
               ),
             ],
           ],
