@@ -9,10 +9,12 @@ class AdminLoginScreen extends StatefulWidget {
     super.key,
     required this.service,
     required this.onAuthenticated,
+    this.onBack,
   });
 
   final AdminService service;
   final VoidCallback onAuthenticated;
+  final VoidCallback? onBack;
 
   @override
   State<AdminLoginScreen> createState() => _AdminLoginScreenState();
@@ -77,6 +79,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (widget.onBack != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: IconButton(
+                            key: const Key('adminLoginBackButton'),
+                            tooltip: 'Volver al acceso de empresa',
+                            onPressed: widget.onBack,
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                        ),
                       Center(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(18),

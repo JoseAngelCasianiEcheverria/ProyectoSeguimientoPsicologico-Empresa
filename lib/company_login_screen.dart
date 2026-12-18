@@ -15,10 +15,16 @@ const _line = Color(0xFFD3D8D1);
 
 /// Pantalla 1 del portal de empresa: "Acceso de Gestión".
 class CompanyLoginScreen extends StatefulWidget {
-  const CompanyLoginScreen({super.key, this.service, this.onAuthenticated});
+  const CompanyLoginScreen({
+    super.key,
+    this.service,
+    this.onAuthenticated,
+    this.onAdminLogin,
+  });
 
   final CompanyService? service;
   final VoidCallback? onAuthenticated;
+  final VoidCallback? onAdminLogin;
 
   @override
   State<CompanyLoginScreen> createState() => _CompanyLoginScreenState();
@@ -537,6 +543,19 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
           'El canal de soporte se habilitará al conectar el servicio de '
               'atención.',
         ),
+        if (widget.onAdminLogin != null) ...[
+          const Text('·', style: TextStyle(color: _muted)),
+          TextButton(
+            key: const Key('companyAdminLoginButton'),
+            onPressed: widget.onAdminLogin,
+            style: TextButton.styleFrom(
+              foregroundColor: _muted,
+              minimumSize: const Size(48, 40),
+              textStyle: const TextStyle(fontSize: 11),
+            ),
+            child: const Text('Acceso administrador'),
+          ),
+        ],
       ],
     );
   }

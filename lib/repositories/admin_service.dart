@@ -114,17 +114,25 @@ class AdminService {
     }
   }
 
-  Future<bool> sesionRestaurable() async {
+  Future<bool> sesionEsAdministrador() async {
     try {
       final cliente = await _cliente;
       if (cliente.auth.currentSession == null) return false;
-      final esAdministrador = await cliente.rpc('es_administrador');
-      if (esAdministrador == true) return true;
-      await cliente.auth.signOut();
-      return false;
+      return await cliente.rpc('es_administrador') == true;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<bool> sesionRestaurable() async {
+    final esAdmin = await sesionEsAdministrador();
+    if (esAdmin) return true;
+    try {
+      await (await _cliente).auth.signOut();
+    } catch (_) {
+      // Si no se puede limpiar, el siguiente login sigue validando el rol.
+    }
+    return false;
   }
 
   Future<List<SolicitudPsicologoPendiente>> solicitudesPendientes() async {
