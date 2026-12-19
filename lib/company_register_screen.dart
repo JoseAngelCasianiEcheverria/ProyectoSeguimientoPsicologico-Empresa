@@ -324,28 +324,6 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F1),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: _line),
-            ),
-            child: const Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Privacidad y retención de datos: pendiente de '
-                    'verificación humana.',
-                    style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
-                  ),
-                ),
-                SizedBox(width: 8),
-                CompanyTag(label: 'REVISIÓN'),
-              ],
-            ),
-          ),
         ],
       ),
     );

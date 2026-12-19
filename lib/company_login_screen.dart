@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mindjora_clinica/company_dashboard_screen.dart';
 import 'package:mindjora_clinica/company_register_screen.dart';
-import 'package:mindjora_clinica/company_shared.dart';
 import 'package:mindjora_clinica/input_rules.dart';
 import 'package:mindjora_clinica/repositories/company_service.dart';
 
@@ -129,7 +128,6 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
                       const SizedBox(height: 16),
                       _buildNewEntityCard(),
                       const SizedBox(height: 16),
-                      const _CorporatePrivacyNotice(),
                       const SizedBox(height: 18),
                       _buildFooterLinks(),
                     ],
@@ -574,27 +572,6 @@ class _FieldLabel extends StatelessWidget {
         color: _ink,
         fontSize: 13,
         fontWeight: FontWeight.w600,
-      ),
-    );
-  }
-}
-
-// Aviso de privacidad con borde punteado (igual que en las otras pantallas).
-class _CorporatePrivacyNotice extends StatelessWidget {
-  const _CorporatePrivacyNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return const CustomPaint(
-      painter: CompanyDashedBorderPainter(color: _line),
-      child: Padding(
-        padding: EdgeInsets.all(14),
-        child: Text(
-          'Privacidad y retención de datos corporativos: pendiente de '
-          'verificación humana.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
-        ),
       ),
     );
   }

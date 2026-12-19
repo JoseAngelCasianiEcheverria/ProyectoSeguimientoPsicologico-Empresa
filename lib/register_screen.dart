@@ -5,7 +5,6 @@ import 'package:mindjora_clinica/input_rules.dart';
 import 'package:mindjora_clinica/repositories/auth_service.dart';
 import 'package:mindjora_clinica/shared/avisos.dart';
 import 'package:mindjora_clinica/shared/widgets/app_controls.dart';
-import 'package:mindjora_clinica/shared/widgets/dashed_rect.dart';
 import 'package:mindjora_clinica/theme/tokens.dart';
 
 
@@ -223,7 +222,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const _PrivacyNotice(),
                       ],
                     ),
                   ),
@@ -881,33 +879,6 @@ class _ReviewNotice extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PrivacyNotice extends StatelessWidget {
-  const _PrivacyNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    return const CustomPaint(
-      painter: DashedRectPainter(color: AppColors.border),
-      child: Padding(
-        padding: EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.lock_outline_rounded, color: AppColors.textSecondaryAlt2, size: 16),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Privacidad y retención de datos: pendiente de verificación humana.',
-                style: TextStyle(color: AppColors.textSecondaryAlt2, fontSize: 12, height: 1.4),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

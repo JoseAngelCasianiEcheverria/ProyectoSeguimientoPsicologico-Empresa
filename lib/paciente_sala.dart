@@ -20,13 +20,9 @@ const String _kProtocolRule =
     'encuadre clínico terapéutico y la sincronización con el historial del '
     'paciente.';
 
-/// Aviso del pie, tal como llega en la captura de diseño.
-///
-/// Dice que la sesión no se graba: es una afirmación de privacidad y secreto
-/// profesional, pendiente de verificación humana antes de publicarse.
+/// Aviso funcional del destino de la videollamada.
 const String _kVideoNotice =
-    'Privacidad y transmisión de video: pendiente de verificación técnica y '
-    'sujeta a secreto profesional. La sesión no se graba ni se almacena audio.';
+    'La videollamada se abre en el navegador con el enlace de tu sesión.';
 
 /// Vista 9: Sala de Videollamada y Detalle.
 ///
