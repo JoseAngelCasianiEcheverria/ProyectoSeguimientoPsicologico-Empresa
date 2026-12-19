@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -216,6 +217,7 @@ class CompanyService {
       final respuesta = await cliente.auth.signUp(
         email: correoAdmin.trim().toLowerCase(),
         password: contrasenaAdmin,
+        emailRedirectTo: kIsWeb ? Uri.base.origin : null,
         data: <String, dynamic>{
           'nombre': nombreAdmin.trim(),
           'telefono': telefono.trim(),
