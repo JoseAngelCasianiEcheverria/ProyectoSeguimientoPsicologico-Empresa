@@ -47,11 +47,15 @@ class _AdminCompaniesScreenState extends State<AdminCompaniesScreen> {
     }
   }
 
-  Future<void> _revisar(SolicitudEmpresaPendiente empresa, bool aprobar) async {
+  Future<void> _revisar(
+    SolicitudEmpresaPendiente empresa,
+    bool aprobar, {
+    String? motivo,
+  }) async {
     if (_procesando.contains(empresa.id)) return;
     setState(() => _procesando.add(empresa.id));
     try {
-      await widget.service.aprobarEmpresa(empresa.id, aprobar);
+      await widget.service.aprobarEmpresa(empresa.id, aprobar, motivo: motivo);
       if (!mounted) return;
       setState(() {
         _empresas = _empresas.where((f) => f.id != empresa.id).toList();
@@ -64,6 +68,15 @@ class _AdminCompaniesScreenState extends State<AdminCompaniesScreen> {
     } finally {
       if (mounted) setState(() => _procesando.remove(empresa.id));
     }
+  }
+
+  Future<void> _confirmarRechazo(SolicitudEmpresaPendiente empresa) async {
+    final motivo = await showDialog<String>(
+      context: context,
+      builder: (_) => const _RejectReasonDialog(),
+    );
+    if (motivo == null || !mounted) return;
+    await _revisar(empresa, false, motivo: motivo);
   }
 
   void _avisar(String mensaje) {
@@ -132,7 +145,7 @@ class _AdminCompaniesScreenState extends State<AdminCompaniesScreen> {
               children: [
                 OutlinedButton(
                   key: Key('adminCompanyReject_${empresa.id}'),
-                  onPressed: ocupado ? null : () => _revisar(empresa, false),
+                  onPressed: ocupado ? null : () => _confirmarRechazo(empresa),
                   child: const Text('Rechazar'),
                 ),
                 const SizedBox(width: 10),
@@ -152,6 +165,54 @@ class _AdminCompaniesScreenState extends State<AdminCompaniesScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RejectReasonDialog extends StatefulWidget {
+  const _RejectReasonDialog();
+
+  @override
+  State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
+}
+
+class _RejectReasonDialogState extends State<_RejectReasonDialog> {
+  final _controlador = TextEditingController();
+
+  @override
+  void dispose() {
+    _controlador.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Motivo del rechazo'),
+      content: TextField(
+        key: const Key('adminCompanyRejectReasonField'),
+        controller: _controlador,
+        decoration: const InputDecoration(
+          labelText: 'Explica por qué se rechaza la empresa',
+        ),
+        maxLines: 3,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controlador,
+          builder: (context, value, _) => FilledButton(
+            key: const Key('adminCompanyRejectConfirm'),
+            onPressed: value.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context).pop(value.text.trim()),
+            child: const Text('Rechazar'),
+          ),
+        ),
+      ],
     );
   }
 }

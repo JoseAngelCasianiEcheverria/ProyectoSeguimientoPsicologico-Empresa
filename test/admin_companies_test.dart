@@ -5,6 +5,7 @@ import 'package:mindjora_clinica/repositories/admin_service.dart';
 
 class _FakeAdminService extends AdminService {
   bool? aprobado;
+  String? motivo;
 
   @override
   Future<List<SolicitudEmpresaPendiente>> empresasPendientes() async {
@@ -26,6 +27,7 @@ class _FakeAdminService extends AdminService {
     String? motivo,
   }) async {
     aprobado = aprobar;
+    this.motivo = motivo;
   }
 }
 
@@ -44,5 +46,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.aprobado, isTrue);
+  });
+
+  testWidgets('rechaza una empresa enviando el motivo recortado', (tester) async {
+    final service = _FakeAdminService();
+    await tester.pumpWidget(
+      MaterialApp(home: AdminCompaniesScreen(service: service)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('adminCompanyReject_7')));
+    await tester.pumpAndSettle();
+
+    final campo = find.byKey(const Key('adminCompanyRejectReasonField'));
+    expect(campo, findsOneWidget);
+    await tester.enterText(campo, '  No cumple los requisitos  ');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('adminCompanyRejectConfirm')));
+    await tester.pumpAndSettle();
+
+    expect(service.aprobado, isFalse);
+    expect(service.motivo, 'No cumple los requisitos');
   });
 }
