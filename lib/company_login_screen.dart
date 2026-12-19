@@ -22,7 +22,7 @@ class CompanyLoginScreen extends StatefulWidget {
   });
 
   final CompanyService? service;
-  final VoidCallback? onAuthenticated;
+  final Future<void> Function()? onAuthenticated;
   final VoidCallback? onAdminLogin;
 
   @override
@@ -80,7 +80,14 @@ class _CompanyLoginScreenState extends State<CompanyLoginScreen> {
     if (!mounted) return;
 
     if (widget.onAuthenticated != null) {
-      widget.onAuthenticated!();
+      try {
+        await widget.onAuthenticated!();
+      } catch (_) {
+        if (!mounted) return;
+        _showNotice(
+          'No pudimos verificar el estado de la empresa. Intenta de nuevo.',
+        );
+      }
       return;
     }
 
